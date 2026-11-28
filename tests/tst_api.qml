@@ -1978,6 +1978,13 @@ TestCase {
     compare(Api.cachedArt(cache, "cover"), "file:///cached/cover")
   }
 
+  function test_mediaKeyIdle_followsActiveMedia() {
+    compare(Api.mediaKeyIdle(true, 0, 1000, 600000), false)
+    compare(Api.mediaKeyIdle(false, 0, 1000, 600000), true)
+    compare(Api.mediaKeyIdle(false, 900, 1000, 600000), false)
+    compare(Api.mediaKeyIdle(false, 900, 601000, 600000), true)
+  }
+
   function test_payloadDetailItem_fillsWhatThePageBinds() {
     // The mini player sends only type/id/name; the detail page binds uri,
     // subtitle, artists and imageUrl before the metadata request lands.

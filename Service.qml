@@ -3223,6 +3223,54 @@ Item {
     return surface && typeof surface[method] === "function"
       ? surface[method]() : "unavailable"
   }
+  // Hardware media keys must control the media that is actually playing at
+  // that moment. A browser video or music player that is playing owns the
+  // keys; Aria only answers the keys while it is playing or was just paused
+  // (so pause -> play on the same headphones still resumes it). When nothing
+  // is playing here, the keys do nothing: a headset that auto-resumes another
+  // device (phone call hangup) must not start Aria.
+  readonly property double mediaKeyResumeWindowMs: 600000
+  property double ariaStoppedAt: 0
+
+  Connections {
+    target: root
+    function onPlayingChanged() {
+      if (!root.playing) root.ariaStoppedAt = Date.now()
+    }
+  }
+
+  function foreignPlayingMprisPlayer() {
+    for (var i = 0; i < mprisPlayers.length; i++) {
+      var player = mprisPlayers[i]
+      if (!player || isLocalSpotifyPlayer(player)) continue
+      if (player.isPlaying) return player
+    }
+    return null
+  }
+
+  function controlForeignPlayer(player, action) {
+    var name = String(player.identity || player.dbusName || "another player")
+    if (action === "playPause") {
+      if (player.isPlaying ? player.canPause : player.canPlay) {
+        if (player.isPlaying) player.pause()
+        else player.play()
+      }
+    } else if (action === "next" && player.canGoNext) {
+      player.next()
+    } else if (action === "previous" && player.canGoPrevious) {
+      player.previous()
+    } else {
+      return "unavailable"
+    }
+    console.warn("[aria-media] " + action + " routed to " + name)
+    return "ok"
+  }
+
+  function ariaMediaKeyIdle() {
+    return Api.mediaKeyIdle(playing, ariaStoppedAt, Date.now(),
+      mediaKeyResumeWindowMs)
+  }
+
   IpcHandler {
     target: "aria.player"
     function configuredPlayer(): string { return root.shortcutPlayer }
@@ -3230,17 +3278,27 @@ Item {
     function toggleMiniPlayer(): string { return root.invokePlayerShortcut("toggleMiniPlayerShortcut") }
     function toggleFullPlayer(): string { return root.invokePlayerShortcut("toggleFullPlayerShortcut") }
     function playPause(): string {
+      var foreign = root.foreignPlayingMprisPlayer()
+      if (foreign) return root.controlForeignPlayer(foreign, "playPause")
+      if (root.ariaMediaKeyIdle()) {
+        console.warn("[aria-media] playPause ignored: nothing is playing on this computer")
+        return "idle"
+      }
       if (root.soloistDevice() || root.officialSpotifyMprisPlayer() === null)
         Quickshell.execDetached([root.soloistBin, "ctl", root.playing ? "pause" : "play"])
       root.togglePlayback()
       return "ok"
     }
     function next(): string {
+      var foreign = root.foreignPlayingMprisPlayer()
+      if (foreign) return root.controlForeignPlayer(foreign, "next")
       Quickshell.execDetached([root.soloistBin, "ctl", "next"])
       root.next()
       return "ok"
     }
     function previous(): string {
+      var foreign = root.foreignPlayingMprisPlayer()
+      if (foreign) return root.controlForeignPlayer(foreign, "previous")
       Quickshell.execDetached([root.soloistBin, "ctl", "prev"])
       root.previous()
       return "ok"

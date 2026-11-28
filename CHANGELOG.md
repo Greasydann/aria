@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.16 (2026-11-28)
+
+- Hardware media keys (headphone buttons, keyboard media keys) now control
+  whichever media is actually playing at that moment. While a browser video
+  or another MPRIS player is playing, the keys route to it instead of Aria.
+  When nothing is playing on this computer, the keys do nothing: a headset
+  that auto-resumes another device (for example after a phone call) no longer
+  starts Aria. Pausing Aria and pressing play again within ten minutes still
+  resumes it.
 ## 1.2.15 (2026-11-19)
 
 - Purge shared `omarchy-spotify` files only on positive proof or consent: the

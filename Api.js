@@ -464,6 +464,15 @@ function resolveSoloistBin(home, override) {
   return dir ? dir + "/.local/bin/soloist" : "soloist"
 }
 
+// Media keys answer Aria only while it is the active media or was just
+// paused: true when nothing is playing here and the pause is old or from
+// before this shell session, so a headset resuming another device stays
+// silent on this computer.
+function mediaKeyIdle(playing, stoppedAt, now, windowMs) {
+  if (playing) return false
+  return stoppedAt === 0 || now - stoppedAt > windowMs
+}
+
 function normalizedShortcutHints(value) {
   return String(value || "On") === "Off" ? "Off" : "On"
 }
