@@ -19,8 +19,17 @@ jobs:
       - name: Install snapshot dependencies
         run: |
           echo 'Server = https://archive.archlinux.org/repos/2026/09/07/$repo/os/$arch' > /etc/pacman.d/mirrorlist
-          pacman -Syyuu --noconfirm
-          pacman -S --needed --noconfirm git jq ripgrep python qt6-declarative quickshell libpulse openssl pkgconf rustup dbus socat xdg-utils avahi libgcrypt
+          # The pinned archive snapshot occasionally drops a download; retry
+          # until the package set is complete.
+          for attempt in 1 2 3 4; do
+            pacman-key --init || true
+            if pacman -Syyuu --noconfirm \
+              && pacman -S --needed --noconfirm git jq ripgrep python qt6-declarative quickshell libpulse openssl pkgconf rustup dbus socat xdg-utils avahi libgcrypt; then
+              break
+            fi
+            [[ $attempt -eq 4 ]] && exit 1
+            sleep 20
+          done
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false

@@ -421,22 +421,28 @@ set -e
 [[ $unsafe_remove_status -eq 3 ]]
 
 # An undeletable plugin state dir turns into a failed purge with a clear
-# message and a distinct exit code.
-mkdir -p "$runtime_state/aria" "$runtime_config/omarchy-spotify"
-printf '%s\n' '{"token":"mock"}' >"$runtime_state/aria/refresh-token-mock"
-chmod 500 "$runtime_state/aria"
-set +e
-env "${sandbox_env[@]}" \
-  "TEST_SECRET_LOG=$secret_log" \
-  "$source_root/scripts/remove-runtime.sh" --purge \
-  >/dev/null 2>"$test_root/remove-failed.err"
-failed_purge_status=$?
-set -e
-chmod 755 "$runtime_state/aria"
-rm -rf -- "$runtime_state/aria"
-[[ $failed_purge_status -eq 4 ]]
-grep -q 'failed to remove plugin state' "$test_root/remove-failed.err"
-grep -q 'some plugin files could not be deleted' "$test_root/remove-failed.err"
+# message and a distinct exit code. Root bypasses the directory permission
+# that creates the failure (CI containers run as root), so there the purge
+# legitimately succeeds and the case is skipped.
+if [[ $(id -u) -eq 0 ]]; then
+  : # permission bits cannot make a purge fail for root
+else
+  mkdir -p "$runtime_state/aria" "$runtime_config/omarchy-spotify"
+  printf '%s\n' '{"token":"mock"}' >"$runtime_state/aria/refresh-token-mock"
+  chmod 500 "$runtime_state/aria"
+  set +e
+  env "${sandbox_env[@]}" \
+    "TEST_SECRET_LOG=$secret_log" \
+    "$source_root/scripts/remove-runtime.sh" --purge \
+    >/dev/null 2>"$test_root/remove-failed.err"
+  failed_purge_status=$?
+  set -e
+  chmod 755 "$runtime_state/aria"
+  rm -rf -- "$runtime_state/aria"
+  [[ $failed_purge_status -eq 4 ]]
+  grep -q 'failed to remove plugin state' "$test_root/remove-failed.err"
+  grep -q 'some plugin files could not be deleted' "$test_root/remove-failed.err"
+fi
 
 # The top-level uninstaller wraps the runtime purge, removes the plugin
 # through Omarchy, clears exact-ID backups, restarts the shell, and remains
