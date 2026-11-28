@@ -3224,18 +3224,40 @@ Item {
       ? surface[method]() : "unavailable"
   }
   // Hardware media keys must control the media that is actually playing at
-  // that moment. A browser video or music player that is playing owns the
-  // keys; Aria only answers the keys while it is playing or was just paused
-  // (so pause -> play on the same headphones still resumes it). When nothing
-  // is playing here, the keys do nothing: a headset that auto-resumes another
-  // device (phone call hangup) must not start Aria.
+  // that moment, and stay with it while it is only paused: replaying a video
+  // you just paused must not jump to Aria. Aria reclaims the keys when its
+  // own interface is used (play/pause/next/previous in the mini or full
+  // player) or when it starts playing. Whoever was active most recently
+  // within the resume window wins; when nothing here was active, the keys do
+  // nothing — a headset that auto-resumes another device (phone call hangup)
+  // must not start Aria.
   readonly property double mediaKeyResumeWindowMs: 600000
-  property double ariaStoppedAt: 0
+  property double ariaActiveAt: 0
+  property double foreignActiveAt: 0
+  property string lastForeignKey: ""
 
   Connections {
     target: root
     function onPlayingChanged() {
-      if (!root.playing) root.ariaStoppedAt = Date.now()
+      if (root.playing) root.ariaActiveAt = Date.now()
+    }
+  }
+
+  Timer {
+    interval: 2000
+    running: true
+    repeat: true
+    onTriggered: root.scanMediaKeyActivity()
+  }
+
+  function scanMediaKeyActivity() {
+    var now = Date.now()
+    if (playing) ariaActiveAt = now
+    for (var i = 0; i < mprisPlayers.length; i++) {
+      var player = mprisPlayers[i]
+      if (!player || isLocalSpotifyPlayer(player) || !player.isPlaying) continue
+      foreignActiveAt = now
+      lastForeignKey = String(player.dbusName || player.identity || "")
     }
   }
 
@@ -3244,6 +3266,17 @@ Item {
       var player = mprisPlayers[i]
       if (!player || isLocalSpotifyPlayer(player)) continue
       if (player.isPlaying) return player
+    }
+    return null
+  }
+
+  function lastForeignPlayer() {
+    if (!lastForeignKey) return null
+    for (var i = 0; i < mprisPlayers.length; i++) {
+      var player = mprisPlayers[i]
+      if (!player || isLocalSpotifyPlayer(player)) continue
+      if (String(player.dbusName || player.identity || "") === lastForeignKey)
+        return player
     }
     return null
   }
@@ -3262,13 +3295,49 @@ Item {
     } else {
       return "unavailable"
     }
+    foreignActiveAt = Date.now()
+    lastForeignKey = String(player.dbusName || name)
     console.warn("[aria-media] " + action + " routed to " + name)
     return "ok"
   }
 
-  function ariaMediaKeyIdle() {
-    return Api.mediaKeyIdle(playing, ariaStoppedAt, Date.now(),
+  // Every command that reaches Aria's own playback — from its UI or from the
+  // media keys — makes Aria the media the keys control.
+  function noteAriaMediaActivity() {
+    ariaActiveAt = Date.now()
+  }
+
+  function routeMediaKey(action) {
+    var playingPlayer = foreignPlayingMprisPlayer()
+    if (playingPlayer) return controlForeignPlayer(playingPlayer, action)
+    var now = Date.now()
+    var ariaCurrent = Api.mediaKeyActivityCurrent(ariaActiveAt, now,
       mediaKeyResumeWindowMs)
+    var foreignPlayer = lastForeignPlayer()
+    var foreignCurrent = foreignPlayer !== null
+      && Api.mediaKeyActivityCurrent(foreignActiveAt, now,
+        mediaKeyResumeWindowMs)
+    if (foreignCurrent && (!ariaCurrent || foreignActiveAt > ariaActiveAt))
+      return controlForeignPlayer(foreignPlayer, action)
+    if (ariaCurrent) {
+      noteAriaMediaActivity()
+      if (action === "playPause") {
+        if (root.soloistDevice() || root.officialSpotifyMprisPlayer() === null)
+          Quickshell.execDetached([root.soloistBin, "ctl",
+            root.playing ? "pause" : "play"])
+        root.togglePlayback()
+      } else if (action === "next") {
+        Quickshell.execDetached([root.soloistBin, "ctl", "next"])
+        root.next()
+      } else if (action === "previous") {
+        Quickshell.execDetached([root.soloistBin, "ctl", "prev"])
+        root.previous()
+      }
+      return "ok"
+    }
+    console.warn("[aria-media] " + action
+      + " ignored: nothing is playing on this computer")
+    return "idle"
   }
 
   IpcHandler {
@@ -3277,32 +3346,9 @@ Item {
     function togglePlayer(): string { return root.invokePlayerShortcut("toggleConfiguredPlayerShortcut") }
     function toggleMiniPlayer(): string { return root.invokePlayerShortcut("toggleMiniPlayerShortcut") }
     function toggleFullPlayer(): string { return root.invokePlayerShortcut("toggleFullPlayerShortcut") }
-    function playPause(): string {
-      var foreign = root.foreignPlayingMprisPlayer()
-      if (foreign) return root.controlForeignPlayer(foreign, "playPause")
-      if (root.ariaMediaKeyIdle()) {
-        console.warn("[aria-media] playPause ignored: nothing is playing on this computer")
-        return "idle"
-      }
-      if (root.soloistDevice() || root.officialSpotifyMprisPlayer() === null)
-        Quickshell.execDetached([root.soloistBin, "ctl", root.playing ? "pause" : "play"])
-      root.togglePlayback()
-      return "ok"
-    }
-    function next(): string {
-      var foreign = root.foreignPlayingMprisPlayer()
-      if (foreign) return root.controlForeignPlayer(foreign, "next")
-      Quickshell.execDetached([root.soloistBin, "ctl", "next"])
-      root.next()
-      return "ok"
-    }
-    function previous(): string {
-      var foreign = root.foreignPlayingMprisPlayer()
-      if (foreign) return root.controlForeignPlayer(foreign, "previous")
-      Quickshell.execDetached([root.soloistBin, "ctl", "prev"])
-      root.previous()
-      return "ok"
-    }
+    function playPause(): string { return root.routeMediaKey("playPause") }
+    function next(): string { return root.routeMediaKey("next") }
+    function previous(): string { return root.routeMediaKey("previous") }
     function volumeUp(): string {
       var surface = root.shortcutSurface()
       return surface && surface.adjustVolume(0.05) ? "ok" : "unavailable"
@@ -3812,6 +3858,7 @@ Item {
 
   function togglePlayback() {
     noteActivity()
+    noteAriaMediaActivity()
     if (sendSonosControl(playing ? "pause" : "play", "")) {
       showMediaOsd(playing ? "pause" : "play")
       return
@@ -3841,6 +3888,7 @@ Item {
 
   function next() {
     noteActivity()
+    noteAriaMediaActivity()
     if (sendSonosControl("next", "")) { showMediaOsd("next"); return }
     showMediaOsd("next")
     if (soloistTarget()) { soloistCtl(["next"]); return }
@@ -3850,6 +3898,7 @@ Item {
 
   function previous() {
     noteActivity()
+    noteAriaMediaActivity()
     if (sendSonosControl("previous", "")) { showMediaOsd("previous"); return }
     showMediaOsd("previous")
     if (soloistTarget()) { soloistCtl(["prev"]); return }
@@ -3882,6 +3931,7 @@ Item {
     var value = Math.max(0, Math.min(lengthSeconds || Number.MAX_VALUE,
       Number(seconds) || 0))
     noteActivity()
+    noteAriaMediaActivity()
     var soloist = soloistTarget()
     // Hold the slider where the user dropped it until the Soloist position
     // poll reports the requested spot, then the usual poll logic releases it.

@@ -1978,11 +1978,11 @@ TestCase {
     compare(Api.cachedArt(cache, "cover"), "file:///cached/cover")
   }
 
-  function test_mediaKeyIdle_followsActiveMedia() {
-    compare(Api.mediaKeyIdle(true, 0, 1000, 600000), false)
-    compare(Api.mediaKeyIdle(false, 0, 1000, 600000), true)
-    compare(Api.mediaKeyIdle(false, 900, 1000, 600000), false)
-    compare(Api.mediaKeyIdle(false, 900, 601000, 600000), true)
+  function test_mediaKeyActivity_currentTracksLastUse() {
+    compare(Api.mediaKeyActivityCurrent(0, 1000, 600000), false)
+    compare(Api.mediaKeyActivityCurrent(1000, 1001, 600000), true)
+    compare(Api.mediaKeyActivityCurrent(1000, 600999, 600000), true)
+    compare(Api.mediaKeyActivityCurrent(1000, 601000, 600000), false)
   }
 
   function test_payloadDetailItem_fillsWhatThePageBinds() {

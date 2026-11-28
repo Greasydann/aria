@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.17 (2026-11-28)
+
+- Media keys keep following the app they last controlled, even after that
+  app is only paused: replaying a video you just paused with the headphones
+  restarts the video instead of jumping to Aria. Aria takes the keys back
+  only when its own interface is used (play/pause, next, previous or a seek
+  in the mini or full player) or when it starts playing, and when nothing
+  here has been active the keys still do nothing.
 ## 1.2.16 (2026-11-28)
 
 - Hardware media keys (headphone buttons, keyboard media keys) now control
