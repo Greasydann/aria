@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.18 (2026-11-28)
+
+- The repeat and shuffle buttons now work while playing through Soloist: they
+  send the mode to the Soloist receiver instead of the Web API, which has no
+  idea about local playback and silently rejected the request.
 ## 1.2.17 (2026-11-28)
 
 - Media keys keep following the app they last controlled, even after that

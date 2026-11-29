@@ -3969,6 +3969,10 @@ Item {
     var enabled = value === true
     noteActivity()
     if (sendSonosControl("mode", sonosPlayMode(repeatMode, enabled))) return
+    if (soloistTarget()) {
+      soloistCtl(["shuffle", enabled ? "on" : "off"])
+      return
+    }
     if (!useRemotePlayback && hasLocalPlayer && activePlayer.shuffleSupported)
       activePlayer.shuffle = enabled
     else remotePlayerAction("PUT", "/me/player/shuffle",
@@ -3979,6 +3983,10 @@ Item {
     var nextMode = repeatMode === "off" ? "context" : (repeatMode === "context" ? "track" : "off")
     noteActivity()
     if (sendSonosControl("mode", sonosPlayMode(nextMode, shuffle))) return
+    if (soloistTarget()) {
+      soloistCtl(["repeat", nextMode])
+      return
+    }
     if (!useRemotePlayback && hasLocalPlayer && activePlayer.loopSupported) {
       activePlayer.loopState = nextMode === "track" ? MprisLoopState.Track
         : (nextMode === "context" ? MprisLoopState.Playlist : MprisLoopState.None)
