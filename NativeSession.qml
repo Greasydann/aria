@@ -23,6 +23,11 @@ Item {
   // message instead of being overwritten by the generic exit text.
   property string lastDeliveredError: ""
   property string pairingCode: ""
+  // The backend is missing or stale: the session script asks for preparation
+  // (setupRequired) and we run scripts/prepare.sh ourselves, then retry.
+  property bool preparing: false
+  property bool pendingPrepare: false
+  property int prepareAttempts: 0
   property string loginUrl: ""
   property bool restartLogin: false
   property int serial: 0
@@ -63,6 +68,7 @@ Item {
     pairingCode = ""
     loginUrl = ""
     loggedIn = status === 200 && data && data.logged_in === true
+    if (loggedIn) prepareAttempts = 0
     lastError = error || ""
     lastDeliveredError = lastError
     finishWaiters(loggedIn ? "native-session" : "", lastError || "Log in to Spotify first")
@@ -87,6 +93,9 @@ Item {
     var next = Object.assign({}, pending)
     delete next[id]
     pending = next
+    if (message.setupRequired === true && !preparing
+        && prepareAttempts < 2 && enabled && loginBusy)
+      pendingPrepare = true
     request.callback(Number(message.status), message.data, Api.redact(String(message.error || "")))
   }
   function openLoginPage() {
@@ -184,6 +193,19 @@ Item {
       root.loggedIn = false
       root.initialized = false
       root.sessionBusy = false
+      if (root.pendingPrepare) {
+        // The session script refused to start the backend (missing or stale
+        // after an upgrade). Prepare it now, keep the sign-in state, and
+        // restart the worker when the preparation finishes.
+        root.pendingPrepare = false
+        root.prepareAttempts += 1
+        root.preparing = true
+        root.lastError = "Preparing the Spotify backend…"
+        root.resetPending(root.lastError)
+        root.wanted = false
+        preparer.running = true
+        return
+      }
       root.resetPending("Spotify session stopped")
       if (root.restartLogin) {
         root.restartLogin = false
@@ -198,6 +220,29 @@ Item {
             : "Spotify session stopped. Click Log in to reconnect."
           root.sessionUnavailable(root.lastError)
         }
+      }
+    }
+  }
+  // Prepares (downloads or builds) the backend outside the session script, so
+  // a first login or an upgrade can complete without a terminal.
+  Process {
+    id: preparer
+    command: [root.pluginDir + "/scripts/prepare.sh"]
+    stdinEnabled: false
+    stderr: StdioCollector {}
+    onExited: (code, status) => {
+      root.preparing = false
+      if (code === 0) {
+        root.lastError = ""
+        root.lastDeliveredError = ""
+        Qt.callLater(function() { root.wanted = true })
+      } else {
+        root.sessionChecked = true
+        root.loginBusy = false
+        root.lastError = root.lastDeliveredError !== ""
+          ? root.lastDeliveredError
+          : "Spotify backend preparation failed. Run scripts/prepare.sh in the plugin folder."
+        root.sessionUnavailable(root.lastError)
       }
     }
   }

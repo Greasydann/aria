@@ -86,6 +86,13 @@ playlist, search, catalogue and Connect requests. No personal Developer app or
 external proxy is involved. Browser pairing is performed on Spotify's website,
 then a reusable librespot credential serves both browsing and playback.
 
+When the session script refuses to start the backend — missing binary on a
+first login, or a stale build after a plugin upgrade — it answers with a
+structured `setupRequired` response and `NativeSession.qml` runs
+`scripts/prepare.sh` itself (at most twice per successful sign-in), then
+retries the pending login or status request. The manual `prepare.sh` run stays
+available as a fallback; nothing else invokes setup implicitly.
+
 An optional second, full-scope OAuth login (`AuthManager.qml`) uses the user's
 own Spotify app client ID for the reads the native streaming token cannot do —
 listening history and top rankings on the For you page. Its refresh token

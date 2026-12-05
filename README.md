@@ -19,19 +19,23 @@ omarchy plugin add https://github.com/Greasydann/aria.git --enable
 Requires Omarchy 4, a personal Spotify Premium account, and
 [Soloist](#soloist-local-playback) for playback on this computer.
 
-### Prepare the backend (required before the first login)
+### No manual setup
 
-The plugin ships without a compiled backend, so run its bundled setup once
-after installing. Spotify login and browsing use this private backend; until
-it is installed, logging in explains exactly that instead of failing silently:
+The plugin ships without a compiled backend, and prepares it for you: the
+first time you log in — and after any plugin upgrade that invalidates the
+installed backend — Aria runs its bundled preparation step by itself, shows
+"Preparing the Spotify backend…", and continues straight into the login.
+
+If you prefer to run it yourself (or want it ready before opening the
+player), the same step is available as:
 
 ```bash
 ~/.config/omarchy/plugins/aria/scripts/prepare.sh
 ```
 
-Setup downloads the release binary for your architecture (x86_64 or aarch64),
-checks its SHA-256 checksum and GitHub build attestation, and installs it
-under `~/.local/lib/aria/`. If no verified release can be
+Preparation downloads the release binary for your architecture (x86_64 or
+aarch64), checks its SHA-256 checksum and GitHub build attestation, and
+installs it under `~/.local/lib/aria/`. If no verified release can be
 downloaded, it falls back to a locked source build, which needs the Rust
 toolchain pinned in `rust-toolchain.toml` (`rustup` fetches it), `cargo`,
 and a network connection. Set `OMARCHY_SPOTIFY_BUILD_FROM_SOURCE=1` to skip

@@ -1,3 +1,11 @@
+## 1.2.20 (2026-12-05)
+
+- Prepare the backend automatically: the first login — and any login after a
+  plugin upgrade that invalidates the installed backend — runs the bundled
+  preparation step itself and continues into the sign-in, instead of asking
+  for a terminal session. `scripts/prepare.sh` remains as the manual fallback
+  and the session script flags missing setup with a structured response.
+
 # Changelog
 
 ## 1.2.19 (2026-12-05)

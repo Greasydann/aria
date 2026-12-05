@@ -29,7 +29,10 @@ if [ -n "$backend_error" ]; then
   IFS= read -r line || line=""
   id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9][0-9]*\).*/\1/p')
   [ -n "$id" ] || id=1
-  printf '{"type":"response","id":%s,"status":0,"data":null,"error":"%s"}\n' "$id" "$backend_error"
+  # setupRequired tells the player to run scripts/prepare.sh itself and retry,
+  # instead of asking the user to open a terminal. Unknown fields are ignored
+  # by older players, so this stays protocol-safe.
+  printf '{"type":"response","id":%s,"status":0,"data":null,"setupRequired":true,"error":"%s"}\n' "$id" "$backend_error"
   echo "native-session.sh: $detail; run scripts/prepare.sh" >&2
   exit 7
 fi

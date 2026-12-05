@@ -346,6 +346,7 @@ native_missing_output=$(printf '{"id":4,"command":"login"}\n' |
     "$source_root/scripts/native-session.sh" 2>/dev/null) || native_missing_status=$?
 [[ ${native_missing_status:-0} -eq 7 ]]
 grep -q '"id":4' <<<"$native_missing_output"
+grep -q '"setupRequired":true' <<<"$native_missing_output"
 grep -q 'Aria backend is not installed. Run scripts/prepare.sh in the plugin folder, then log in again.' \
   <<<"$native_missing_output"
 native_fallback_output=$(printf '{"command":"login"}\n' |
