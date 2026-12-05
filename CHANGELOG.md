@@ -1,3 +1,10 @@
+## 1.2.24 (2026-12-05)
+
+- Preparation no longer moves the shared `spotifyd.conf` into Aria's tree during
+  the legacy backend migration. The install marker proves backend ownership
+  only, so the configuration of the separately installed Omarchy Spotify plugin
+  stays untouched and Aria generates its own private configuration.
+
 ## 1.2.23 (2026-12-05)
 
 - Removal under the legacy `omarchy-spotify` names no longer takes the

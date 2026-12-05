@@ -255,7 +255,10 @@ installation is refused outright. Setup moves an older Aria backend out of
 the shared `omarchy-spotify` folder it used historically — but only when
 Aria's own install marker is present there, since the original Omarchy
 Spotify plugin builds an identical backend from the same source and identity
-checks alone cannot tell the two apart. In the purge, the ownership decision
+checks alone cannot tell the two apart — and even that migration covers the
+backend files alone: the shared configuration is left in place and Aria
+generates its own fresh config, because the marker says nothing about
+configuration ownership. In the purge, the ownership decision
 for every shared location is made before anything is deleted. Nothing under
 the shared `omarchy-spotify` names is removed on the backend marker: the
 marker records who installed a backend in a runtime directory and says

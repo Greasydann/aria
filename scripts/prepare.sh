@@ -62,8 +62,10 @@ done
 config_root=${XDG_CONFIG_HOME:-"$HOME/.config"}
 # Aria keeps its configuration and backend in its own tree. The omarchy-spotify
 # names are the legacy locations shared with the original Omarchy Spotify
-# plugin; an Aria-owned install found there is migrated out (see below) so a
-# later uninstall of either plugin cannot disturb the other.
+# plugin; only a backend that Aria's own marker proves it installed there is
+# migrated out (see below). Files under the shared configuration, state and
+# cache names are never touched: the marker says nothing about them, and the
+# other plugin may still be using them.
 config_dir="$config_root/aria"
 config_file="$config_dir/spotifyd.conf"
 
@@ -85,14 +87,9 @@ if [[ ! -x $backend_binary && -x $legacy_runtime_dir/omarchy-spotify-backend ]] 
   done
   printf 'aria\n' > "$runtime_dir/installed-by"
   echo "Moved Aria's backend out of the shared Omarchy Spotify folder."
-  if [[ -f $config_root/omarchy-spotify/spotifyd.conf && ! -e $config_file ]]; then
-    install -d -m 700 -- "$config_dir"
-    mv -- "$config_root/omarchy-spotify/spotifyd.conf" "$config_file"
-    # Only clears the folder when nothing else (another plugin's config)
-    # still lives there.
-    rmdir -- "$config_root/omarchy-spotify" 2>/dev/null || true
-    echo "Moved Aria's configuration out of the shared Omarchy Spotify folder."
-  fi
+  # The shared spotifyd.conf is left exactly where it is. The backend marker
+  # does not record ownership of the configuration, and the original plugin
+  # may still use it; Aria gets its own freshly generated config below.
 fi
 
 # The session backend stores its Spotify authorization in its own state

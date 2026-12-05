@@ -587,7 +587,9 @@ grep -q 'Removed plugin tokens and session state.' \
 grep -q 'Pass --include-shared' "$test_root/remove-aria-only.log"
 
 # An Aria-owned backend found at the shared legacy location is migrated into
-# Aria's own tree by setup, together with its private configuration.
+# Aria's own tree by setup. The shared configuration is never touched: the
+# marker proves backend ownership only, so Aria generates its own config and
+# the original plugin's file stays in place.
 migration_legacy="$test_root/runtime-lib-migration/omarchy-spotify"
 migration_aria="$test_root/runtime-lib-migration/aria"
 mkdir -p "$migration_legacy"
@@ -616,15 +618,14 @@ env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "$source_root/scripts/prepare.sh" >"$test_root/setup-migration.log" 2>&1
 grep -q "Moved Aria's backend out of the shared Omarchy Spotify folder." \
   "$test_root/setup-migration.log"
-grep -q "Moved Aria's configuration out of the shared Omarchy Spotify folder." \
-  "$test_root/setup-migration.log"
+! grep -q "Moved Aria's configuration" "$test_root/setup-migration.log"
 [[ -x $migration_aria/omarchy-spotify-backend ]]
 [[ $(<"$migration_aria/installed-by") == 'aria' ]]
 [[ ! -e $migration_legacy/omarchy-spotify-backend ]]
-grep -q 'Keeping existing configuration' "$test_root/setup-migration.log"
-# The private configuration moves to Aria's config tree, not the runtime dir.
+# Aria generates its own private config; the shared one stays byte-identical.
+grep -q 'Installed private config' "$test_root/setup-migration.log"
+[[ $(<"$runtime_config/omarchy-spotify/spotifyd.conf") == 'device_name = "Aria"' ]]
 [[ -f $runtime_config/aria/spotifyd.conf ]]
-[[ ! -e $runtime_config/omarchy-spotify ]]
 
 # Setup never adopts the shared sign-in: the account must be chosen through
 # Aria's own login flow, and the original plugin may still be using those
