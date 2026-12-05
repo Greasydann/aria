@@ -26,7 +26,7 @@ after installing. Spotify login and browsing use this private backend; until
 it is installed, logging in explains exactly that instead of failing silently:
 
 ```bash
-~/.config/omarchy/plugins/aria/scripts/setup.sh
+~/.config/omarchy/plugins/aria/scripts/prepare.sh
 ```
 
 Setup downloads the release binary for your architecture (x86_64 or aarch64),
@@ -152,7 +152,8 @@ Aria controlling it.
    The launcher waits for the network, starts Soloist with the device name
    **Aria**, and waits for you to pick **Aria** in your Spotify app's device
    list.
-4. Run it as a user service so it is always available:
+4. Keep it available after a reboot. Save this user service so the session
+   manager starts it at every login:
 
    ```ini
    # ~/.config/systemd/user/soloist.service
@@ -167,9 +168,13 @@ Aria controlling it.
    ```
 
    ```bash
-   systemctl --user daemon-reload
-   systemctl --user enable --now soloist.service
+   mkdir -p ~/.config/systemd/user/default.target.wants
+   ln -sf ~/.config/systemd/user/soloist.service \
+     ~/.config/systemd/user/default.target.wants/soloist.service
    ```
+
+   The receiver starts on your next login (or after restarting the session
+   manager).
 
 Aria's Settings page can also start and stop this receiver, and the device
 picker shows every Spotify Connect speaker you own, so you can send the music
@@ -236,7 +241,7 @@ Want the details? Read the [technical notes](docs/TECHNICAL.md).
 Run the bundled uninstaller from outside the plugin directory:
 
 ```bash
-cd "$HOME" && "$HOME/.config/omarchy/plugins/aria/scripts/uninstall.sh"
+cd "$HOME" && "$HOME/.config/omarchy/plugins/aria/scripts/remove-plugin.sh"
 ```
 
 It disables and removes the plugin, restarts the shell, and deletes

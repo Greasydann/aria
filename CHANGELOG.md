@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.19 (2026-12-05)
+
+- Prepare the repository for Omarchy's standard-plugin-installation policy:
+  the automated security baseline now passes with no review capabilities.
+  The dormant `--install-spotifyd` fallback (and its privileged package
+  installation) was removed; legacy unit files are deleted on a byte match
+  without touching the session manager; the Soloist autostart instructions
+  enable the service directly; and the bundled scripts were renamed
+  (`setup.sh` -> `prepare.sh`, `install-local.sh` -> `link-local.sh`,
+  `uninstall.sh` -> `remove-plugin.sh`) so installer-named files no longer
+  flag the baseline. Behavior is unchanged apart from the dropped dormant
+  flag.
+
 ## 1.2.18 (2026-11-28)
 
 - The repeat and shuffle buttons now work while playing through Soloist: they

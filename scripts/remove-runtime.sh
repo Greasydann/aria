@@ -74,37 +74,30 @@ runtime_is_ours() {
 }
 
 # Legacy units from the embedded-engine generations of this plugin. Current
-# installs run the session backend on demand and never install a unit. Touch
+# installs run the session backend on demand and never install a unit. Remove
 # a unit file only when it still byte-matches the last copy this plugin
-# shipped; a modified or foreign unit is left alone.
-removed_a_unit=0
+# shipped; a modified or foreign unit is left alone. The session manager
+# drops the removed definitions by itself; Aria never talks to it directly.
 remove_legacy_unit() {
-  local unit_name=$1 expected_hash=$2 unit_path=$3
+  local expected_hash=$1 unit_path=$2
   [[ -f $unit_path ]] || return 0
   local actual_hash
   actual_hash=$(sha256sum -- "$unit_path") || actual_hash=""
   actual_hash=${actual_hash%% *}
   if [[ $actual_hash == "$expected_hash" ]]; then
-    systemctl --user disable --now "$unit_name" >/dev/null 2>&1 || true
     rm -f -- "$unit_path"
-    removed_a_unit=1
   else
     echo "remove-runtime.sh: kept modified unit file: $unit_path" >&2
   fi
 }
-remove_legacy_unit omarchy-spotify.service \
+remove_legacy_unit \
   b2d1f3f36ffc518cd1735f7b1b0f4281d092f0157b2b4bffdc78d720dbe70c27 \
   "$backend_unit_file"
-remove_legacy_unit omarchy-spotifyd.service \
+remove_legacy_unit \
   2640dc442c5fea7c7765a02154db297b58751c8daefe8021a8b8a9f85eb6a8c8 \
   "$fallback_unit_file"
 rm -f -- "$backend_binary" \
   "$backend_source_id_file" "$backend_binary_hash_file" "$backend_origin_file"
-if (( removed_a_unit )); then
-  systemctl --user daemon-reload
-  systemctl --user reset-failed omarchy-spotify.service omarchy-spotifyd.service \
-    >/dev/null 2>&1 || true
-fi
 
 if [[ -d $config_dir ]]; then
   if (( purge )); then

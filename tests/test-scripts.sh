@@ -225,7 +225,7 @@ sandbox_env=(
 # (600 perms) and installs no systemd units: playback starts on demand.
 env "${sandbox_env[@]}" \
   "OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD=1" \
-  "$source_root/scripts/setup.sh" --device-name "Test speakers" \
+  "$source_root/scripts/prepare.sh" --device-name "Test speakers" \
   >"$test_root/setup-fresh.log"
 runtime_config_dir="$runtime_config/aria"
 runtime_spotify_config="$runtime_config_dir/spotifyd.conf"
@@ -245,7 +245,7 @@ config_before_hash=$(sha256sum -- "$runtime_spotify_config")
 config_before_mtime=$(stat -c '%Y' "$runtime_spotify_config")
 env "${sandbox_env[@]}" \
   "OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD=1" \
-  "$source_root/scripts/setup.sh" >"$test_root/setup-keep.log"
+  "$source_root/scripts/prepare.sh" >"$test_root/setup-keep.log"
 grep -q 'Keeping existing configuration' "$test_root/setup-keep.log"
 ! grep -q 'Installed private config' "$test_root/setup-keep.log"
 [[ $(sha256sum -- "$runtime_spotify_config") == "$config_before_hash" ]]
@@ -253,7 +253,7 @@ grep -q 'Keeping existing configuration' "$test_root/setup-keep.log"
 
 env "${sandbox_env[@]}" \
   "OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD=1" \
-  "$source_root/scripts/setup.sh" --force-config \
+  "$source_root/scripts/prepare.sh" --force-config \
   --device-name "Fresh speakers" >"$test_root/setup-forced.log"
 grep -q 'Backed up previous configuration' "$test_root/setup-forced.log"
 grep -qx 'device_name = "Fresh speakers"' "$runtime_spotify_config"
@@ -268,7 +268,7 @@ rm -f -- "$runtime_backend/omarchy-spotify-backend" \
 env "${sandbox_env[@]}" \
   "CARGO_TARGET_DIR=$mock_target" \
   "OMARCHY_SPOTIFY_BUILD_FROM_SOURCE=1" \
-  "$source_root/scripts/setup.sh" >/dev/null
+  "$source_root/scripts/prepare.sh" >/dev/null
 [[ -x $runtime_backend/omarchy-spotify-backend ]]
 [[ $(<"$runtime_backend/backend-source.sha256") == "$backend_source_id" ]]
 installed_hash=$(sha256sum -- "$runtime_backend/omarchy-spotify-backend")
@@ -283,7 +283,7 @@ env "${sandbox_env[@]}" \
   "$source_root/scripts/backend-verify.sh" \
   "$runtime_backend/omarchy-spotify-backend" "$source_root"
 env "${sandbox_env[@]}" \
-  "$source_root/scripts/setup.sh" >"$test_root/setup-ready.log"
+  "$source_root/scripts/prepare.sh" >"$test_root/setup-ready.log"
 grep -q 'Session backend ready' "$test_root/setup-ready.log"
 
 # A stale or tampered binary is refused: the shared verification reports a
@@ -303,11 +303,11 @@ native_session_output=$(printf '{"id":7,"command":"status"}\n' |
   env "${sandbox_env[@]}" "$source_root/scripts/native-session.sh" 2>/dev/null) || native_session_status=$?
 [[ ${native_session_status:-0} -eq 7 ]]
 grep -q '"id":7' <<<"$native_session_output"
-grep -q 'Aria backend needs an update. Run scripts/setup.sh in the plugin folder, then log in again.' \
+grep -q 'Aria backend needs an update. Run scripts/prepare.sh in the plugin folder, then log in again.' \
   <<<"$native_session_output"
 env "${sandbox_env[@]}" \
   "OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD=1" \
-  "$source_root/scripts/setup.sh" >"$test_root/setup-stale.log"
+  "$source_root/scripts/prepare.sh" >"$test_root/setup-stale.log"
 ! grep -q 'Session backend ready' "$test_root/setup-stale.log"
 
 # A source-id mismatch and missing identity files are refused the same way.
@@ -346,7 +346,7 @@ native_missing_output=$(printf '{"id":4,"command":"login"}\n' |
     "$source_root/scripts/native-session.sh" 2>/dev/null) || native_missing_status=$?
 [[ ${native_missing_status:-0} -eq 7 ]]
 grep -q '"id":4' <<<"$native_missing_output"
-grep -q 'Aria backend is not installed. Run scripts/setup.sh in the plugin folder, then log in again.' \
+grep -q 'Aria backend is not installed. Run scripts/prepare.sh in the plugin folder, then log in again.' \
   <<<"$native_missing_output"
 native_fallback_output=$(printf '{"command":"login"}\n' |
   env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
@@ -372,7 +372,7 @@ find "$runtime_config" -maxdepth 1 -type d -name 'aria.bak.*' |
 [[ -f $runtime_cache/spotifyd/cached-file ]]
 
 # A modified legacy unit file is never touched; only an exact byte match with
-# the last copy this plugin shipped may be disabled and deleted.
+# the last copy this plugin shipped may be deleted.
 mkdir -p "$runtime_config/systemd/user"
 printf '%s\n' 'stale unit' >"$runtime_config/systemd/user/omarchy-spotify.service"
 : >"$systemctl_log"
@@ -460,7 +460,7 @@ printf '%s\n' stale >"$runtime_state/aria/refresh-token-mock"
 : >"$omarchy_log"
 env "${sandbox_env[@]}" \
   "TEST_OMARCHY_LOG=$omarchy_log" \
-  "$source_root/scripts/uninstall.sh" >"$test_root/uninstall.log" 2>&1
+  "$source_root/scripts/remove-plugin.sh" >"$test_root/uninstall.log" 2>&1
 [[ ! -e $plugin_dir && ! -L $plugin_dir && ! -e $plugin_backup ]]
 [[ ! -e $runtime_config/omarchy-spotify ]]
 [[ ! -e $runtime_state/aria ]]
@@ -473,7 +473,7 @@ grep -q 'completely uninstalled' "$test_root/uninstall.log"
 # A second run has nothing left to remove: no duplicate plugin removal.
 env "${sandbox_env[@]}" \
   "TEST_OMARCHY_LOG=$omarchy_log" \
-  "$source_root/scripts/uninstall.sh" >/dev/null 2>&1
+  "$source_root/scripts/remove-plugin.sh" >/dev/null 2>&1
 [[ $(grep -c '^plugin remove aria --yes$' "$omarchy_log") -eq 1 ]]
 
 # A purge never touches shared Omarchy Spotify files that Aria did not
@@ -596,7 +596,7 @@ env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
   "ARIA_RUNTIME_DIR=$migration_aria" \
   "OMARCHY_SPOTIFY_RUNTIME_DIR=$migration_legacy" \
-  "$source_root/scripts/setup.sh" >"$test_root/setup-migration.log" 2>&1
+  "$source_root/scripts/prepare.sh" >"$test_root/setup-migration.log" 2>&1
 grep -q "Moved Aria's backend out of the shared Omarchy Spotify folder." \
   "$test_root/setup-migration.log"
 grep -q "Moved Aria's configuration out of the shared Omarchy Spotify folder." \
@@ -624,7 +624,7 @@ env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
   "ARIA_RUNTIME_DIR=$migration_aria" \
   "OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD=1" \
-  "$source_root/scripts/setup.sh" >"$test_root/setup-migration-again.log" 2>&1
+  "$source_root/scripts/prepare.sh" >"$test_root/setup-migration-again.log" 2>&1
 grep -q 'Session backend ready' "$test_root/setup-migration-again.log"
 ! grep -q "Copied the saved sign-in" "$test_root/setup-migration-again.log"
 ! grep -q "Moved Aria's backend" "$test_root/setup-migration-again.log"
@@ -650,7 +650,7 @@ env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "ARIA_RUNTIME_DIR=$notours_aria" \
   "OMARCHY_SPOTIFY_RUNTIME_DIR=$notours_legacy" \
   "OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD=1" \
-  "$source_root/scripts/setup.sh" >"$test_root/setup-notours.log" 2>&1
+  "$source_root/scripts/prepare.sh" >"$test_root/setup-notours.log" 2>&1
 ! grep -q "Moved Aria's backend" "$test_root/setup-notours.log"
 ! grep -q "Moved Aria's configuration" "$test_root/setup-notours.log"
 [[ -x $notours_legacy/omarchy-spotify-backend ]]
@@ -661,11 +661,11 @@ rm -rf -- "$migration_legacy" "$migration_aria" "$notours_legacy" \
   "$runtime_config/aria"
 
 # Static checks keep the scripts honest about the current architecture.
-grep -q 'purge_args=(--purge)' "$source_root/scripts/uninstall.sh"
-grep -q 'remove-runtime.sh' "$source_root/scripts/uninstall.sh"
-grep -q 'omarchy plugin remove aria --yes' "$source_root/scripts/uninstall.sh"
+grep -q 'purge_args=(--purge)' "$source_root/scripts/remove-plugin.sh"
+grep -q 'remove-runtime.sh' "$source_root/scripts/remove-plugin.sh"
+grep -q 'omarchy plugin remove aria --yes' "$source_root/scripts/remove-plugin.sh"
 grep -q 'backend-verify.sh' "$source_root/scripts/native-session.sh"
-grep -q 'backend-verify.sh' "$source_root/scripts/setup.sh"
+grep -q 'backend-verify.sh' "$source_root/scripts/prepare.sh"
 grep -q '^## Remove it completely$' "$source_root/README.md"
 if grep -rn --exclude-dir=__pycache__ '/home/dann' "$source_root/scripts" \
     "$source_root/Service.qml" "$source_root/BarWidget.qml" \
@@ -712,7 +712,7 @@ jq -e '(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
   and .barWidget.defaults.maxBarTextWidth == "240"
   and (.barWidget.schema[] | select(.key == "maxBarTextWidth").defaultValue) == "240"' \
   "$source_root/manifest.json" >/dev/null
-grep -qx 'section=left' "$source_root/scripts/install-local.sh"
+grep -qx 'section=left' "$source_root/scripts/link-local.sh"
 grep -qx 'bitrate = 320' "$source_root/config/spotifyd.conf"
 grep -qx 'no_audio_cache = false' "$source_root/config/spotifyd.conf"
 grep -qx 'max_cache_size = 1000000000' "$source_root/config/spotifyd.conf"

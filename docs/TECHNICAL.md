@@ -50,7 +50,7 @@ after every command.
 - a paired Soloist receiver (`~/.local/bin/soloist`) for playback on this
   computer; see the README's Soloist section for setup
 - Omarchy base tools: `secret-tool`, `openssl`, `socat`, `xdg-open`, `wl-copy`,
-  `avahi-browse`, `systemctl`, and Python 3
+  `avahi-browse`, and Python 3
 
 The verified-release fast path also uses `curl` and GitHub CLI when available;
 neither is trusted as a bypass when provenance verification cannot complete.
@@ -197,7 +197,7 @@ the original from the library only after all writes succeed.
 From a checkout on Omarchy 4:
 
 ```bash
-./scripts/install-local.sh
+./scripts/link-local.sh
 ```
 
 The command validates the manifest, installs the user-level playback files,
@@ -208,12 +208,10 @@ refuses to replace an existing plugin.
 To install only the playback integration:
 
 ```bash
-./scripts/setup.sh
+./scripts/prepare.sh
 ```
 
-Neither path enables or starts a unit at login. Pass
-`--install-spotifyd` only if you also want the distro daemon installed as a
-dormant fallback; playback always targets Soloist.
+Neither path enables or starts a unit at login.
 
 ## Verification
 
@@ -233,7 +231,7 @@ fails, everything before it is offline.
 Run the bundled uninstaller from outside the plugin directory:
 
 ```bash
-cd "$HOME" && "$HOME/.config/omarchy/plugins/aria/scripts/uninstall.sh"
+cd "$HOME" && "$HOME/.config/omarchy/plugins/aria/scripts/remove-plugin.sh"
 ```
 
 This removes the plugin and all plugin-owned services, binaries, config, state,
@@ -255,11 +253,8 @@ plugin's data on disk and leaves no record, so a missing checkout proves
 nothing; when shared files are kept, the purge prints how to remove them
 deliberately.
 
-Remove that package separately only when it was installed solely for this app:
-
-```bash
-omarchy pkg drop spotifyd
-```
+Remove that package with your package tool separately, only when it was
+installed solely for this app.
 
 ## Upstream projects
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify an installed backend binary against the plugin source tree, using the
-# identity files scripts/build-backend.sh records at install time. setup.sh
+# identity files scripts/build-backend.sh records at install time. prepare.sh
 # calls this to decide between a rebuild and the ready path, and
 # native-session.sh calls it before every launch so a stale or tampered binary
 # is never started as the login backend.

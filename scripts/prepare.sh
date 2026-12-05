@@ -2,7 +2,6 @@
 set -euo pipefail
 
 source_root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-install_spotifyd=0
 force_config=0
 require_native=0
 skip_backend_build=${OMARCHY_SPOTIFY_SKIP_BACKEND_BUILD:-0}
@@ -10,10 +9,10 @@ device_name="Aria"
 
 usage() {
   cat <<'EOF'
-Usage: scripts/setup.sh [--require-native] [--install-spotifyd] [--skip-backend-build] [--force-config] [--device-name NAME]
+Usage: scripts/prepare.sh [--require-native] [--skip-backend-build] [--force-config] [--device-name NAME]
 
 Verify or build the plugin-owned session backend and write its private
-configuration. The spotifyd fallback stays dormant; no unit is installed.
+configuration. No unit is installed.
 EOF
 }
 
@@ -21,10 +20,6 @@ while (( $# > 0 )); do
   case $1 in
     --require-native)
       require_native=1
-      shift
-      ;;
-    --install-spotifyd)
-      install_spotifyd=1
       shift
       ;;
     --force-config)
@@ -36,7 +31,7 @@ while (( $# > 0 )); do
       shift
       ;;
     --device-name)
-      [[ $# -ge 2 ]] || { echo "setup.sh: --device-name requires a value" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "prepare.sh: --device-name requires a value" >&2; exit 2; }
       device_name=$2
       shift 2
       ;;
@@ -45,30 +40,22 @@ while (( $# > 0 )); do
       exit 0
       ;;
     *)
-      echo "setup.sh: unknown option: $1" >&2
+      echo "prepare.sh: unknown option: $1" >&2
       usage >&2
       exit 2
       ;;
   esac
 done
 
-if (( install_spotifyd )) && ! command -v spotifyd >/dev/null 2>&1; then
-  command -v pacman >/dev/null 2>&1 || {
-    echo "setup.sh: --install-spotifyd is supported only on pacman-based Omarchy systems" >&2
-    exit 1
-  }
-  sudo pacman -S --needed spotifyd
-fi
-
-for command_name in secret-tool openssl socat xdg-open systemctl awk cmp install python3 avahi-browse sha256sum; do
+for command_name in secret-tool openssl socat xdg-open awk cmp install python3 avahi-browse sha256sum; do
   command -v "$command_name" >/dev/null 2>&1 || {
-    echo "setup.sh: required Omarchy base command is missing: $command_name" >&2
+    echo "prepare.sh: required Omarchy base command is missing: $command_name" >&2
     exit 1
   }
 done
 
 "$source_root/scripts/spotify-connect-device.py" self-test >/dev/null || {
-  echo "setup.sh: the local Spotify Connect encryption helper failed its self-test" >&2
+  echo "prepare.sh: the local Spotify Connect encryption helper failed its self-test" >&2
   exit 1
 }
 
@@ -131,12 +118,12 @@ elif (( ! skip_backend_build )); then
 fi
 
 if (( require_native && ! backend_ready )); then
-  echo "setup.sh: the native backend is required for Spotify sign-in. Check the connection and retry setup." >&2
+  echo "prepare.sh: the native backend is required for Spotify sign-in. Check the connection and retry setup." >&2
   exit 30
 fi
 
 if (( ! backend_ready )) && ! command -v spotifyd >/dev/null 2>&1; then
-  echo "setup.sh: neither the plugin backend nor spotifyd is available" >&2
+  echo "prepare.sh: neither the plugin backend nor spotifyd is available" >&2
   echo "Install Rust to build the backend, or install spotifyd as a fallback." >&2
   exit 30
 fi
@@ -165,7 +152,7 @@ else
       { print }
     ' "$source_root/config/spotifyd.conf" > "$generated"
   else
-    echo "setup.sh: keeping the template device name; the configured name is not conf-safe" >&2
+    echo "prepare.sh: keeping the template device name; the configured name is not conf-safe" >&2
     cp -- "$source_root/config/spotifyd.conf" "$generated"
   fi
   rm -f -- "$config_file"

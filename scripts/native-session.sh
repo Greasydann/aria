@@ -12,13 +12,13 @@ backend_error=""
 detail=""
 
 if [ ! -x "$backend" ]; then
-  backend_error="Aria backend is not installed. Run scripts/setup.sh in the plugin folder, then log in again."
+  backend_error="Aria backend is not installed. Run scripts/prepare.sh in the plugin folder, then log in again."
   detail="backend binary is missing at $backend"
 elif ! detail=$("$script_dir/backend-verify.sh" "$backend" "$source_root" 2>&1 >/dev/null); then
   # The binary exists but its recorded identity no longer matches this plugin
   # source (upgrade in progress, stale build, or a modified binary). Refuse to
   # start it and ask for setup instead; setup rebuilds or re-downloads.
-  backend_error="Aria backend needs an update. Run scripts/setup.sh in the plugin folder, then log in again."
+  backend_error="Aria backend needs an update. Run scripts/prepare.sh in the plugin folder, then log in again."
   detail="backend verification failed: $detail"
 fi
 
@@ -30,7 +30,7 @@ if [ -n "$backend_error" ]; then
   id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9][0-9]*\).*/\1/p')
   [ -n "$id" ] || id=1
   printf '{"type":"response","id":%s,"status":0,"data":null,"error":"%s"}\n' "$id" "$backend_error"
-  echo "native-session.sh: $detail; run scripts/setup.sh" >&2
+  echo "native-session.sh: $detail; run scripts/prepare.sh" >&2
   exit 7
 fi
 exec "$backend" session --config-path "$config_root/aria/spotifyd.conf"

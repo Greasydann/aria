@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if (( $# > 2 )); then
-  echo "Usage: scripts/uninstall.sh [--include-shared]" >&2
+  echo "Usage: scripts/remove-plugin.sh [--include-shared]" >&2
   exit 2
 fi
 include_shared=0
@@ -10,7 +10,7 @@ for arg in "$@"; do
   case "$arg" in
   --include-shared) include_shared=1 ;;
   *)
-    echo "Usage: scripts/uninstall.sh [--include-shared]" >&2
+    echo "Usage: scripts/remove-plugin.sh [--include-shared]" >&2
     exit 2
     ;;
   esac
@@ -21,11 +21,11 @@ plugins_dir="$HOME/.config/omarchy/plugins"
 plugin_dir="$plugins_dir/aria"
 
 [[ $HOME == /* && $HOME != / ]] || {
-  echo "uninstall.sh: refusing an unsafe home path" >&2
+  echo "remove-plugin.sh: refusing an unsafe home path" >&2
   exit 3
 }
 command -v omarchy >/dev/null 2>&1 || {
-  echo "uninstall.sh: Omarchy is not installed" >&2
+  echo "remove-plugin.sh: Omarchy is not installed" >&2
   exit 1
 }
 

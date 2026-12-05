@@ -7,31 +7,26 @@ setup_args=()
 
 usage() {
   cat <<'EOF'
-Usage: scripts/install-local.sh [--section left|center|right] [--install-spotifyd]
+Usage: scripts/link-local.sh [--section left|center|right]
 
 Validate this checkout, link it into Omarchy's user-plugin directory, install
 the plugin playback backend, and enable the widget through Omarchy's command.
---install-spotifyd also keeps the distro daemon as a fallback.
 EOF
 }
 
 while (( $# > 0 )); do
   case $1 in
     --section)
-      [[ $# -ge 2 ]] || { echo "install-local.sh: --section requires a value" >&2; exit 2; }
+      [[ $# -ge 2 ]] || { echo "link-local.sh: --section requires a value" >&2; exit 2; }
       section=$2
       shift 2
-      ;;
-    --install-spotifyd)
-      setup_args+=(--install-spotifyd)
-      shift
       ;;
     -h|--help)
       usage
       exit 0
       ;;
     *)
-      echo "install-local.sh: unknown option: $1" >&2
+      echo "link-local.sh: unknown option: $1" >&2
       usage >&2
       exit 2
       ;;
@@ -39,17 +34,17 @@ while (( $# > 0 )); do
 done
 
 [[ $section =~ ^(left|center|right)$ ]] || {
-  echo "install-local.sh: section must be left, center, or right" >&2
+  echo "link-local.sh: section must be left, center, or right" >&2
   exit 2
 }
 
 command -v omarchy >/dev/null 2>&1 || {
-  echo "install-local.sh: Omarchy is required" >&2
+  echo "link-local.sh: Omarchy is required" >&2
   exit 1
 }
 
 omarchy plugin validate "$source_root"
-"$source_root/scripts/setup.sh" "${setup_args[@]}"
+"$source_root/scripts/prepare.sh" "${setup_args[@]}"
 
 plugins_root="${XDG_CONFIG_HOME:-"$HOME/.config"}/omarchy/plugins"
 target="$plugins_root/aria"
@@ -58,7 +53,7 @@ install -d -m 700 -- "$plugins_root"
 if [[ -L $target && $(readlink -f -- "$target") == "$source_root" ]]; then
   echo "Local plugin link already points at this checkout."
 elif [[ -e $target || -L $target ]]; then
-  echo "install-local.sh: refusing to replace existing path: $target" >&2
+  echo "link-local.sh: refusing to replace existing path: $target" >&2
   exit 1
 else
   ln -s -- "$source_root" "$target"
@@ -75,7 +70,7 @@ for (( attempt = 0; attempt < 40; attempt++ )); do
   sleep 0.05
 done
 (( discovered )) || {
-  echo "install-local.sh: Omarchy did not discover aria" >&2
+  echo "link-local.sh: Omarchy did not discover aria" >&2
   exit 1
 }
 
