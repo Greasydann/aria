@@ -77,27 +77,20 @@ runtime_is_ours() {
 }
 
 # Everything under the omarchy-spotify names is shared with the original
-# Omarchy Spotify plugin. Data directories are removed on positive proof that
-# Aria installed them - the installed-by marker in the legacy runtime
-# directory - or when the operator explicitly asks for it (--include-shared,
-# or the prompt below). The marker records backend ownership only: systemd
-# unit files are NOT covered by it, because the original plugin ships
-# byte-identical definitions from the same fork lineage, so units are
-# removed on explicit consent alone. A missing checkout proves nothing:
-# Omarchy's plugin manager keeps a removed plugin's data on disk for
-# reinstall, so these files can still belong to the other plugin. When in
+# Omarchy Spotify plugin - data directories and unit files alike. None of it
+# is removed on the backend marker alone: the marker in a runtime directory
+# records who installed the backend there and says nothing about the data
+# written under the shared names, which the other plugin may have created.
+# Shared paths go only with explicit operator consent (--include-shared, or
+# the prompt below). A missing checkout proves nothing: Omarchy's plugin
+# manager keeps a removed plugin's data on disk for reinstall. When in
 # doubt, this purge keeps them.
-legacy_shared_owned=0
-runtime_is_ours "$legacy_runtime_dir" && legacy_shared_owned=1
-
 legacy_remove_shared=0
 units_remove_shared=0
 legacy_kept=0
 if (( include_shared )); then
   legacy_remove_shared=1
   units_remove_shared=1
-elif (( legacy_shared_owned )); then
-  legacy_remove_shared=1
 elif (( purge )); then
   shared_paths_present=0
   for shared_path in "$legacy_config_dir" "$legacy_build_cache_dir" \

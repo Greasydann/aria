@@ -254,10 +254,9 @@ installation and service are yours to keep or remove separately.
 
 If the older shared `omarchy-spotify` files are present, the uninstaller asks
 whether to remove them too (when run from a terminal); pass
-`--include-shared` to decide up front. Aria removes them without asking only
-when its install marker proves it created them — and its service unit files
-only ever go with your explicit answer, since the original Omarchy Spotify
-plugin ships identical copies.
+`--include-shared` to decide up front. Aria never removes them on its own
+install marker — they go only with your explicit answer, since the original
+Omarchy Spotify plugin may still be using them.
 
 Aria is an independent project and is not affiliated with Spotify.
 Spotify is a trademark of Spotify AB. Aria is a fork of

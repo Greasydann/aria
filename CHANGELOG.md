@@ -1,3 +1,11 @@
+## 1.2.23 (2026-12-05)
+
+- Removal under the legacy `omarchy-spotify` names no longer takes the
+  backend install marker as authority: shared configuration, sign-in state,
+  caches, sockets and unit files are removed only with explicit consent
+  (`--include-shared` or the uninstaller prompt). The marker still governs
+  Aria's own runtime directory only.
+
 ## 1.2.22 (2026-12-05)
 
 - Unit files under the shared `omarchy-spotify` names are no longer removed

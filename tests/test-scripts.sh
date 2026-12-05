@@ -400,15 +400,23 @@ env "${sandbox_env[@]}" \
 grep -q 'Kept shared Omarchy Spotify unit file' "$test_root/remove-purge.log"
 ! grep -q 'kept modified unit file' "$test_root/remove-purge.err"
 ! grep -q -- '--user disable --now' "$systemctl_log"
-[[ ! -e $runtime_config/omarchy-spotify ]]
-[[ ! -e $runtime_config/omarchy-spotify.bak.20260827000000 ]]
-[[ ! -e $runtime_cache/omarchy-spotify ]]
-[[ ! -e $runtime_state/omarchy-spotify ]]
+# Even Aria's backend marker at the legacy location does not authorize data
+# removal: the marker says nothing about who wrote the data under the shared
+# names, so the purge keeps them until the operator consents.
+[[ -e $runtime_config/omarchy-spotify ]]
+[[ -e $runtime_config/omarchy-spotify.bak.20260827000000 ]]
+[[ -e $runtime_cache/omarchy-spotify ]]
+[[ -e $runtime_state/omarchy-spotify ]]
+[[ -e $runtime_session/omarchy-spotify ]]
+grep -q 'Kept shared Omarchy Spotify configuration' "$test_root/remove-purge.log"
+grep -q 'Kept shared Omarchy Spotify backup' "$test_root/remove-purge.log"
+grep -q 'Kept shared Omarchy Spotify build cache' "$test_root/remove-purge.log"
+grep -q 'Kept shared Omarchy Spotify state' "$test_root/remove-purge.log"
+grep -q 'Kept shared Omarchy Spotify runtime directory' "$test_root/remove-purge.log"
+grep -q 'Pass --include-shared' "$test_root/remove-purge.log"
 [[ ! -e $runtime_state/aria ]]
-[[ ! -e $runtime_session/omarchy-spotify ]]
 [[ ! -e $runtime_backend ]]
 grep -q 'Removed plugin tokens and session state.' "$test_root/remove-purge.log"
-grep -q 'Removed legacy spotifyd configuration.' "$test_root/remove-purge.log"
 grep -q 'Cleared matching Aria keyring entries.' "$test_root/remove-purge.log"
 grep -q 'clear service aria kind refresh-token' "$secret_log"
 # The shared spotifyd cache belongs to the spotifyd package, not this plugin.
@@ -455,8 +463,9 @@ plugin_dir="$runtime_home/.config/omarchy/plugins/aria"
 plugin_backup="$runtime_home/.config/omarchy/plugins/.aria.bak.20260827000000"
 mkdir -p "$(dirname -- "$plugin_dir")" "$plugin_backup" \
   "$runtime_config/omarchy-spotify" "$runtime_state/aria" "$runtime_backend"
-# The purge above removed the whole runtime dir; an install-by-Aria marker is
-# what lets the uninstaller take the shared Omarchy Spotify files with it.
+# The purge above removed the whole runtime dir. The marker no longer takes
+# the shared Omarchy Spotify files with it: without a terminal answer (tests
+# run without a TTY) the uninstaller keeps them and says how to opt in.
 printf '%s\n' 'aria' >"$runtime_backend/installed-by"
 ln -s -- "$source_root" "$plugin_dir"
 printf '%s\n' stale >"$runtime_config/omarchy-spotify/spotifyd.conf"
@@ -466,7 +475,9 @@ env "${sandbox_env[@]}" \
   "TEST_OMARCHY_LOG=$omarchy_log" \
   "$source_root/scripts/remove-plugin.sh" >"$test_root/uninstall.log" 2>&1
 [[ ! -e $plugin_dir && ! -L $plugin_dir && ! -e $plugin_backup ]]
-[[ ! -e $runtime_config/omarchy-spotify ]]
+[[ -e $runtime_config/omarchy-spotify ]]
+grep -q 'Kept shared Omarchy Spotify configuration' "$test_root/uninstall.log"
+grep -q 'Pass --include-shared' "$test_root/uninstall.log"
 [[ ! -e $runtime_state/aria ]]
 [[ ! -e $runtime_backend ]]
 grep -q 'plugin disable aria' "$omarchy_log"
@@ -540,8 +551,9 @@ grep -q 'Removed legacy durable playback authorization and session state.' \
 grep -q 'Removed plugin tokens and session state.' \
   "$test_root/remove-aria-only.log"
 
-# Aria's own installed-by marker at the legacy location is positive proof of
-# ownership: the purge then removes the shared files without the flag.
+# Even Aria's own installed-by marker at the legacy location does not
+# authorize data deletion: shared paths under the omarchy-spotify names go
+# only with explicit consent, so a marker-gated purge keeps them.
 mkdir -p "$never_setup_legacy" "$never_setup_aria" \
   "$runtime_config/omarchy-spotify" "$runtime_state/omarchy-spotify/oauth" \
   "$runtime_cache/omarchy-spotify/target" "$runtime_session/omarchy-spotify" \
@@ -562,16 +574,17 @@ env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "OMARCHY_SPOTIFY_RUNTIME_DIR=$never_setup_legacy" \
   "$source_root/scripts/remove-runtime.sh" --purge \
   >"$test_root/remove-aria-only.log" 2>&1
-[[ ! -e $never_setup_legacy ]]
-[[ ! -e $runtime_config/omarchy-spotify ]]
-[[ ! -e $runtime_state/omarchy-spotify ]]
-[[ ! -e $runtime_session/omarchy-spotify ]]
-[[ ! -e $runtime_cache/omarchy-spotify ]]
+[[ -e $never_setup_legacy ]]
+[[ -e $runtime_config/omarchy-spotify ]]
+[[ -e $runtime_state/omarchy-spotify ]]
+[[ -e $runtime_session/omarchy-spotify ]]
+[[ -e $runtime_cache/omarchy-spotify ]]
 [[ ! -e $runtime_state/aria ]]
-grep -q 'Removed legacy durable playback authorization and session state.' \
-  "$test_root/remove-aria-only.log"
+grep -q 'Kept shared Omarchy Spotify configuration' "$test_root/remove-aria-only.log"
+grep -q 'Kept shared Omarchy Spotify state' "$test_root/remove-aria-only.log"
 grep -q 'Removed plugin tokens and session state.' \
   "$test_root/remove-aria-only.log"
+grep -q 'Pass --include-shared' "$test_root/remove-aria-only.log"
 
 # An Aria-owned backend found at the shared legacy location is migrated into
 # Aria's own tree by setup, together with its private configuration.
