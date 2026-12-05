@@ -1,3 +1,13 @@
+## 1.2.21 (2026-12-05)
+
+- Aria's own scripts install into `~/.local/lib/aria` only; the legacy
+  runtime override no longer redirects Aria's backend into the folder of
+  the separately installed Omarchy Spotify plugin, and a runtime whose
+  ownership marker names another installation is refused.
+- Removal now decides ownership of shared `omarchy-spotify` unit files and
+  backend binaries before anything is deleted, keeping them unless Aria's
+  marker or explicit consent says otherwise.
+
 ## 1.2.20 (2026-12-05)
 
 - Prepare the backend automatically: the first login — and any login after a

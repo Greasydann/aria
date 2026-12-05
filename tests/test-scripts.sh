@@ -98,7 +98,7 @@ TEST_RELEASE_SUMS="$release_sums" \
 TEST_EXPECTED_DIGEST="$release_commit" \
 TEST_GH_LOG="$release_gh_log" \
 TEST_CARGO_LOG="$release_cargo_log" \
-OMARCHY_SPOTIFY_RUNTIME_DIR="$release_runtime" \
+ARIA_RUNTIME_DIR="$release_runtime" \
 CARGO_TARGET_DIR="$release_target" \
   "$release_source/scripts/build-backend.sh" >/dev/null
 cmp -s -- "$release_asset" "$release_runtime/omarchy-spotify-backend"
@@ -117,7 +117,7 @@ for rejection in checksum attestation; do
   PATH="$release_mock_bin:$PATH" \
   TEST_RELEASE_ASSET="$release_asset" TEST_RELEASE_SUMS="$release_sums" \
   TEST_EXPECTED_DIGEST="$expected_digest" TEST_GH_LOG="$release_gh_log" \
-  TEST_CARGO_LOG="$release_cargo_log" OMARCHY_SPOTIFY_RUNTIME_DIR="$release_runtime" \
+  TEST_CARGO_LOG="$release_cargo_log" ARIA_RUNTIME_DIR="$release_runtime" \
   CARGO_TARGET_DIR="$release_target" \
     "$release_source/scripts/build-backend.sh" > "$test_root/rejected-output" 2>&1
   grep -q 'Downloaded release was not verified' "$test_root/rejected-output"
@@ -137,7 +137,7 @@ TEST_RELEASE_SUMS="$release_sums" \
 TEST_EXPECTED_DIGEST="$release_commit" \
 TEST_GH_LOG="$release_gh_log" \
 TEST_CARGO_LOG="$release_cargo_log" \
-OMARCHY_SPOTIFY_RUNTIME_DIR="$release_runtime" \
+ARIA_RUNTIME_DIR="$release_runtime" \
 CARGO_TARGET_DIR="$release_target" \
   "$release_source/scripts/build-backend.sh" >/dev/null
 [[ ! -s $release_gh_log ]]
@@ -218,6 +218,7 @@ sandbox_env=(
   "XDG_CACHE_HOME=$runtime_cache"
   "XDG_STATE_HOME=$runtime_state"
   "XDG_RUNTIME_DIR=$runtime_session"
+  "ARIA_RUNTIME_DIR=$runtime_backend"
   "OMARCHY_SPOTIFY_RUNTIME_DIR=$runtime_backend"
 )
 
@@ -342,7 +343,7 @@ native_missing_output=$(printf '{"id":4,"command":"login"}\n' |
   env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
     "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
     "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
-    "OMARCHY_SPOTIFY_RUNTIME_DIR=$native_missing_dir" \
+    "ARIA_RUNTIME_DIR=$native_missing_dir" \
     "$source_root/scripts/native-session.sh" 2>/dev/null) || native_missing_status=$?
 [[ ${native_missing_status:-0} -eq 7 ]]
 grep -q '"id":4' <<<"$native_missing_output"
@@ -579,7 +580,7 @@ mkdir -p "$migration_legacy"
 env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
   "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
-  "OMARCHY_SPOTIFY_RUNTIME_DIR=$migration_legacy" \
+  "ARIA_RUNTIME_DIR=$migration_legacy" \
   "CARGO_TARGET_DIR=$mock_target" \
   "OMARCHY_SPOTIFY_BUILD_FROM_SOURCE=1" \
   "$source_root/scripts/build-backend.sh" >/dev/null
@@ -640,7 +641,7 @@ mkdir -p "$notours_legacy"
 env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
   "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
   "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
-  "OMARCHY_SPOTIFY_RUNTIME_DIR=$notours_legacy" \
+  "ARIA_RUNTIME_DIR=$notours_legacy" \
   "CARGO_TARGET_DIR=$mock_target" \
   "OMARCHY_SPOTIFY_BUILD_FROM_SOURCE=1" \
   "$source_root/scripts/build-backend.sh" >/dev/null
@@ -660,6 +661,64 @@ env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
 rm -rf -- "$migration_legacy" "$migration_aria" "$notours_legacy" \
   "$notours_aria" "$runtime_state/aria" "$runtime_state/omarchy-spotify" \
   "$runtime_config/aria"
+
+# Aria's backend installer refuses a runtime directory another installation
+# owns: an installed-by marker that is not Aria's means the tree belongs to
+# the original plugin (or another checkout), and auto-preparation at login
+# must never overwrite it.
+foreign_runtime="$test_root/runtime-lib-foreign/owned-by-other"
+mkdir -p "$foreign_runtime"
+printf 'omarchy-spotify\n' >"$foreign_runtime/installed-by"
+foreign_status=0
+env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
+  "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
+  "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
+  "ARIA_RUNTIME_DIR=$foreign_runtime" \
+  "CARGO_TARGET_DIR=$mock_target" \
+  "OMARCHY_SPOTIFY_BUILD_FROM_SOURCE=1" \
+  "$source_root/scripts/build-backend.sh" >"$test_root/build-foreign.log" 2>&1 \
+  || foreign_status=$?
+[[ $foreign_status -eq 8 ]]
+grep -q 'refusing to install into a runtime directory owned by another installation' \
+  "$test_root/build-foreign.log"
+[[ ! -e $foreign_runtime/omarchy-spotify-backend ]]
+
+# Removal runs the ownership decision before deleting anything. A custom
+# runtime without Aria's marker keeps its backend files, and legacy unit
+# files are kept until ownership or explicit consent is established.
+custom_runtime="$test_root/runtime-lib-foreign/custom-runtime"
+mkdir -p "$custom_runtime" "$runtime_config/systemd/user"
+printf '#!/bin/sh\n' >"$custom_runtime/omarchy-spotify-backend"
+chmod 755 "$custom_runtime/omarchy-spotify-backend"
+printf 'unit bytes from another install\n' \
+  >"$runtime_config/systemd/user/omarchy-spotify.service"
+env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
+  "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
+  "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
+  "ARIA_RUNTIME_DIR=$custom_runtime" \
+  "$source_root/scripts/remove-runtime.sh" --purge \
+  >"$test_root/remove-foreign-runtime.log" 2>&1
+grep -q "kept backend files in a runtime directory without Aria's ownership marker" \
+  "$test_root/remove-foreign-runtime.log"
+grep -q "Kept shared Omarchy Spotify unit file" "$test_root/remove-foreign-runtime.log"
+[[ -x $custom_runtime/omarchy-spotify-backend ]]
+[[ -f $runtime_config/systemd/user/omarchy-spotify.service ]]
+grep -q "Pass --include-shared" "$test_root/remove-foreign-runtime.log"
+
+# Explicit consent (--include-shared) removes the backend files in a runtime
+# Aria's marker proves it owns, and removes a legacy unit only when it still
+# byte-matches what this plugin shipped; a modified unit is reported and kept.
+printf 'aria\n' >"$custom_runtime/installed-by"
+env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
+  "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
+  "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
+  "ARIA_RUNTIME_DIR=$custom_runtime" \
+  "$source_root/scripts/remove-runtime.sh" --purge --include-shared \
+  >"$test_root/remove-consent-runtime.log" 2>&1
+grep -q 'kept modified unit file' "$test_root/remove-consent-runtime.log"
+[[ ! -e $custom_runtime/omarchy-spotify-backend ]]
+[[ -f $runtime_config/systemd/user/omarchy-spotify.service ]]
+rm -rf -- "$test_root/runtime-lib-foreign" "$runtime_config/systemd"
 
 # Static checks keep the scripts honest about the current architecture.
 grep -q 'purge_args=(--purge)' "$source_root/scripts/remove-plugin.sh"

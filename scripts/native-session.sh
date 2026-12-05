@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 umask 077
-runtime_dir=${ARIA_RUNTIME_DIR:-${OMARCHY_SPOTIFY_RUNTIME_DIR:-"$HOME/.local/lib/aria"}}
+runtime_dir=${ARIA_RUNTIME_DIR:-"$HOME/.local/lib/aria"}
 config_root=${XDG_CONFIG_HOME:-"$HOME/.config"}
 export RUST_LOG=error
 

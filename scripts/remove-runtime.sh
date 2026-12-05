@@ -30,7 +30,10 @@ config_dir="$config_root/aria"
 build_cache_dir="$cache_root/aria"
 aria_state_dir="$state_root/aria"
 session_runtime_dir="$session_runtime_root/aria"
-runtime_dir=${ARIA_RUNTIME_DIR:-${OMARCHY_SPOTIFY_RUNTIME_DIR:-"$HOME/.local/lib/aria"}}
+# Aria's own runtime is always dedicated to Aria: the legacy
+# OMARCHY_SPOTIFY_RUNTIME_DIR override belongs to the original plugin and is
+# read below only to reason about the shared omarchy-spotify locations.
+runtime_dir=${ARIA_RUNTIME_DIR:-"$HOME/.local/lib/aria"}
 legacy_config_dir="$config_root/omarchy-spotify"
 legacy_build_cache_dir="$cache_root/omarchy-spotify"
 legacy_state_dir="$state_root/omarchy-spotify"
@@ -73,43 +76,6 @@ runtime_is_ours() {
   [[ -f "$dir/installed-by" ]] && grep -q '^aria' "$dir/installed-by" 2>/dev/null
 }
 
-# Legacy units from the embedded-engine generations of this plugin. Current
-# installs run the session backend on demand and never install a unit. Remove
-# a unit file only when it still byte-matches the last copy this plugin
-# shipped; a modified or foreign unit is left alone. The session manager
-# drops the removed definitions by itself; Aria never talks to it directly.
-remove_legacy_unit() {
-  local expected_hash=$1 unit_path=$2
-  [[ -f $unit_path ]] || return 0
-  local actual_hash
-  actual_hash=$(sha256sum -- "$unit_path") || actual_hash=""
-  actual_hash=${actual_hash%% *}
-  if [[ $actual_hash == "$expected_hash" ]]; then
-    rm -f -- "$unit_path"
-  else
-    echo "remove-runtime.sh: kept modified unit file: $unit_path" >&2
-  fi
-}
-remove_legacy_unit \
-  b2d1f3f36ffc518cd1735f7b1b0f4281d092f0157b2b4bffdc78d720dbe70c27 \
-  "$backend_unit_file"
-remove_legacy_unit \
-  2640dc442c5fea7c7765a02154db297b58751c8daefe8021a8b8a9f85eb6a8c8 \
-  "$fallback_unit_file"
-rm -f -- "$backend_binary" \
-  "$backend_source_id_file" "$backend_binary_hash_file" "$backend_origin_file"
-
-if [[ -d $config_dir ]]; then
-  if (( purge )); then
-    rm -rf -- "$config_dir"
-    echo "Removed private configuration."
-  else
-    backup="${config_dir}.bak.$(date -u +%Y%m%d%H%M%S)"
-    mv -- "$config_dir" "$backup"
-    echo "Moved configuration to: $backup"
-  fi
-fi
-
 # Everything under the omarchy-spotify names is shared with the original
 # Omarchy Spotify plugin. They are removed only on positive proof that Aria
 # installed them - the installed-by marker in the legacy runtime directory -
@@ -126,9 +92,10 @@ if (( include_shared )) || (( legacy_shared_owned )); then
   legacy_remove_shared=1
 elif (( purge )); then
   shared_paths_present=0
-  for shared_dir in "$legacy_config_dir" "$legacy_build_cache_dir" \
-    "$legacy_state_dir" "$legacy_session_runtime_dir" "$legacy_runtime_dir"; do
-    if [[ -e $shared_dir || -L $shared_dir ]]; then
+  for shared_path in "$legacy_config_dir" "$legacy_build_cache_dir" \
+      "$legacy_state_dir" "$legacy_session_runtime_dir" \
+      "$legacy_runtime_dir" "$backend_unit_file" "$fallback_unit_file"; do
+    if [[ -e $shared_path || -L $shared_path ]]; then
       shared_paths_present=1
       break
     fi
@@ -148,6 +115,70 @@ fi
 legacy_may_remove() {
   (( legacy_remove_shared ))
 }
+
+# Legacy units from the embedded-engine generations of this plugin. Current
+# installs run the session backend on demand and never install a unit. Remove
+# a unit file only when it still byte-matches the last copy this plugin
+# shipped; a modified or foreign unit is left alone. The session manager
+# drops the removed definitions by itself; Aria never talks to it directly.
+remove_legacy_unit() {
+  local expected_hash=$1 unit_path=$2
+  [[ -f $unit_path ]] || return 0
+  local actual_hash
+  actual_hash=$(sha256sum -- "$unit_path") || actual_hash=""
+  actual_hash=${actual_hash%% *}
+  if [[ $actual_hash == "$expected_hash" ]]; then
+    rm -f -- "$unit_path"
+  else
+    echo "remove-runtime.sh: kept modified unit file: $unit_path" >&2
+  fi
+}
+# Unit files and backend binaries are only deletable once the ownership
+# decision above has run: byte equality with a unit this plugin once shipped
+# proves nothing on its own, because the original plugin ships the same
+# definitions from the same fork lineage.
+if legacy_may_remove; then
+  remove_legacy_unit \
+    b2d1f3f36ffc518cd1735f7b1b0f4281d092f0157b2b4bffdc78d720dbe70c27 \
+    "$backend_unit_file"
+  remove_legacy_unit \
+    2640dc442c5fea7c7765a02154db297b58751c8daefe8021a8b8a9f85eb6a8c8 \
+    "$fallback_unit_file"
+else
+  for unit_path in "$backend_unit_file" "$fallback_unit_file"; do
+    if [[ -e $unit_path || -L $unit_path ]]; then
+      echo "Kept shared Omarchy Spotify unit file (the separately installed Omarchy Spotify plugin may still use it): $unit_path"
+      legacy_kept=1
+    fi
+  done
+fi
+
+# Aria's own backend files live in a dedicated directory (or in a custom
+# ARIA_RUNTIME_DIR whose installed-by marker proves Aria installed them).
+# Anything else is left untouched.
+backend_files_remove=0
+if (( runtime_dir_is_dedicated )); then
+  backend_files_remove=1
+elif runtime_is_ours "$runtime_dir"; then
+  backend_files_remove=1
+else
+  echo "remove-runtime.sh: kept backend files in a runtime directory without Aria's ownership marker: $runtime_dir" >&2
+fi
+if (( backend_files_remove )); then
+  rm -f -- "$backend_binary" \
+    "$backend_source_id_file" "$backend_binary_hash_file" "$backend_origin_file"
+fi
+
+if [[ -d $config_dir ]]; then
+  if (( purge )); then
+    rm -rf -- "$config_dir"
+    echo "Removed private configuration."
+  else
+    backup="${config_dir}.bak.$(date -u +%Y%m%d%H%M%S)"
+    mv -- "$config_dir" "$backup"
+    echo "Moved configuration to: $backup"
+  fi
+fi
 
 if [[ -d $legacy_config_dir ]]; then
   if ! legacy_may_remove; then

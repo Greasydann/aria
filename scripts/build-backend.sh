@@ -3,7 +3,17 @@ set -euo pipefail
 
 source_root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 manifest="$source_root/backend/Cargo.toml"
-runtime_dir=${ARIA_RUNTIME_DIR:-${OMARCHY_SPOTIFY_RUNTIME_DIR:-"$HOME/.local/lib/aria"}}
+# Aria never installs into the legacy omarchy-spotify location: the
+# OMARCHY_SPOTIFY_RUNTIME_DIR override belongs to the original plugin, and
+# honoring it here could overwrite that plugin's backend and ownership
+# metadata when both are installed.
+runtime_dir=${ARIA_RUNTIME_DIR:-"$HOME/.local/lib/aria"}
+if [[ -f $runtime_dir/installed-by ]] \
+    && ! grep -q '^aria' "$runtime_dir/installed-by" 2>/dev/null; then
+  echo "build-backend.sh: refusing to install into a runtime directory owned by another installation: $runtime_dir" >&2
+  echo "Set ARIA_RUNTIME_DIR to a dedicated directory for Aria's backend." >&2
+  exit 8
+fi
 destination="$runtime_dir/omarchy-spotify-backend"
 source_id_file="$runtime_dir/backend-source.sha256"
 binary_hash_file="$runtime_dir/backend-binary.sha256"

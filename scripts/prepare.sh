@@ -67,7 +67,7 @@ config_root=${XDG_CONFIG_HOME:-"$HOME/.config"}
 config_dir="$config_root/aria"
 config_file="$config_dir/spotifyd.conf"
 
-backend_binary=${ARIA_RUNTIME_DIR:-${OMARCHY_SPOTIFY_RUNTIME_DIR:-"$HOME/.local/lib/aria"}}/omarchy-spotify-backend
+backend_binary=${ARIA_RUNTIME_DIR:-"$HOME/.local/lib/aria"}/omarchy-spotify-backend
 runtime_dir=$(dirname -- "$backend_binary")
 backend_ready=0
 

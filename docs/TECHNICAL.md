@@ -248,17 +248,21 @@ keybinding check. The `spotifyd` package remains installed because another
 client may use it.
 
 Aria installs only into its own tree (`~/.local/lib/aria`, `~/.config/aria`,
-`$XDG_CACHE_HOME/aria`, `$XDG_STATE_HOME/aria`), and setup moves an older
-Aria backend out of the shared `omarchy-spotify` folder it used historically —
-but only when Aria's own install marker is present there, since the original
-Omarchy Spotify plugin builds an identical backend from the same source and
-identity checks alone cannot tell the two apart. Shared `omarchy-spotify`
-locations are removed only on positive proof (Aria's marker) or explicit
-consent: `--include-shared`, or a yes at the prompt the purge shows on a
-terminal when shared files exist. Omarchy's plugin manager keeps a removed
-plugin's data on disk and leaves no record, so a missing checkout proves
-nothing; when shared files are kept, the purge prints how to remove them
-deliberately.
+`$XDG_CACHE_HOME/aria`, `$XDG_STATE_HOME/aria`); the legacy
+`OMARCHY_SPOTIFY_RUNTIME_DIR` override no longer changes where Aria installs
+its own backend — a directory whose ownership marker names another
+installation is refused outright. Setup moves an older Aria backend out of
+the shared `omarchy-spotify` folder it used historically — but only when
+Aria's own install marker is present there, since the original Omarchy
+Spotify plugin builds an identical backend from the same source and identity
+checks alone cannot tell the two apart. In the purge, the ownership decision
+for every shared location is made before anything is deleted: shared unit
+files and backend binaries under `omarchy-spotify` names are removed only on
+positive proof (Aria's marker) or explicit consent — `--include-shared`, or a
+yes at the prompt the purge shows on a terminal when shared files exist.
+Omarchy's plugin manager keeps a removed plugin's data on disk and leaves no
+record, so a missing checkout proves nothing; when shared files are kept, the
+purge prints how to remove them deliberately.
 
 Remove that package with your package tool separately, only when it was
 installed solely for this app.
