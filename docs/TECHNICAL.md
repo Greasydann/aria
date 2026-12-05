@@ -256,10 +256,13 @@ the shared `omarchy-spotify` folder it used historically — but only when
 Aria's own install marker is present there, since the original Omarchy
 Spotify plugin builds an identical backend from the same source and identity
 checks alone cannot tell the two apart. In the purge, the ownership decision
-for every shared location is made before anything is deleted: shared unit
-files and backend binaries under `omarchy-spotify` names are removed only on
-positive proof (Aria's marker) or explicit consent — `--include-shared`, or a
-yes at the prompt the purge shows on a terminal when shared files exist.
+for every shared location is made before anything is deleted. Data
+directories under `omarchy-spotify` names are removed only on positive proof
+(Aria's marker) or explicit consent; shared unit files are removed on
+explicit consent alone — `--include-shared`, or a yes at the prompt the purge
+shows on a terminal when shared files exist — because the original plugin
+installs byte-identical unit definitions and Aria's backend marker says
+nothing about them.
 Omarchy's plugin manager keeps a removed plugin's data on disk and leaves no
 record, so a missing checkout proves nothing; when shared files are kept, the
 purge prints how to remove them deliberately.

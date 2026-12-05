@@ -77,18 +77,26 @@ runtime_is_ours() {
 }
 
 # Everything under the omarchy-spotify names is shared with the original
-# Omarchy Spotify plugin. They are removed only on positive proof that Aria
-# installed them - the installed-by marker in the legacy runtime directory -
-# or when the operator explicitly asks for it (--include-shared, or the
-# prompt below). A missing checkout proves nothing: Omarchy's plugin manager
-# keeps a removed plugin's data on disk for reinstall, so these files can
-# still belong to the other plugin. When in doubt, this purge keeps them.
+# Omarchy Spotify plugin. Data directories are removed on positive proof that
+# Aria installed them - the installed-by marker in the legacy runtime
+# directory - or when the operator explicitly asks for it (--include-shared,
+# or the prompt below). The marker records backend ownership only: systemd
+# unit files are NOT covered by it, because the original plugin ships
+# byte-identical definitions from the same fork lineage, so units are
+# removed on explicit consent alone. A missing checkout proves nothing:
+# Omarchy's plugin manager keeps a removed plugin's data on disk for
+# reinstall, so these files can still belong to the other plugin. When in
+# doubt, this purge keeps them.
 legacy_shared_owned=0
 runtime_is_ours "$legacy_runtime_dir" && legacy_shared_owned=1
 
 legacy_remove_shared=0
+units_remove_shared=0
 legacy_kept=0
-if (( include_shared )) || (( legacy_shared_owned )); then
+if (( include_shared )); then
+  legacy_remove_shared=1
+  units_remove_shared=1
+elif (( legacy_shared_owned )); then
   legacy_remove_shared=1
 elif (( purge )); then
   shared_paths_present=0
@@ -108,6 +116,7 @@ elif (( purge )); then
       || prompt_answer=""
     if [[ $prompt_answer == [yY]* ]]; then
       legacy_remove_shared=1
+      units_remove_shared=1
     fi
   fi
 fi
@@ -133,11 +142,13 @@ remove_legacy_unit() {
     echo "remove-runtime.sh: kept modified unit file: $unit_path" >&2
   fi
 }
-# Unit files and backend binaries are only deletable once the ownership
-# decision above has run: byte equality with a unit this plugin once shipped
-# proves nothing on its own, because the original plugin ships the same
-# definitions from the same fork lineage.
-if legacy_may_remove; then
+# Legacy unit files are removed on explicit consent alone. The installed-by
+# marker in the legacy runtime directory records backend ownership and says
+# nothing about these units: the original plugin installs byte-identical
+# definitions from the same fork lineage, so a marker-gated purge must leave
+# them for the other plugin. A byte match with what this plugin once shipped
+# is only a precondition inside remove_legacy_unit, never an ownership proof.
+if (( units_remove_shared )); then
   remove_legacy_unit \
     b2d1f3f36ffc518cd1735f7b1b0f4281d092f0157b2b4bffdc78d720dbe70c27 \
     "$backend_unit_file"

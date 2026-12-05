@@ -1,3 +1,11 @@
+## 1.2.22 (2026-12-05)
+
+- Unit files under the shared `omarchy-spotify` names are no longer removed
+  on the backend install marker alone: they go only with explicit consent
+  (`--include-shared` or the purge prompt), because the original Omarchy
+  Spotify plugin ships byte-identical service definitions that Aria's marker
+  says nothing about.
+
 ## 1.2.21 (2026-12-05)
 
 - Aria's own scripts install into `~/.local/lib/aria` only; the legacy

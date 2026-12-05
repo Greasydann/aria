@@ -373,8 +373,9 @@ find "$runtime_config" -maxdepth 1 -type d -name 'aria.bak.*' |
 [[ -f $runtime_state/aria/refresh-token-mock ]]
 [[ -f $runtime_cache/spotifyd/cached-file ]]
 
-# A modified legacy unit file is never touched; only an exact byte match with
-# the last copy this plugin shipped may be deleted.
+# A legacy unit file is never removed on the backend marker alone. Without
+# explicit consent it is kept whatever its bytes are, so it also cannot
+# reach the byte-match check inside remove_legacy_unit.
 mkdir -p "$runtime_config/systemd/user"
 printf '%s\n' 'stale unit' >"$runtime_config/systemd/user/omarchy-spotify.service"
 : >"$systemctl_log"
@@ -396,7 +397,8 @@ env "${sandbox_env[@]}" \
   "$source_root/scripts/remove-runtime.sh" --purge \
   >"$test_root/remove-purge.log" 2>"$test_root/remove-purge.err"
 [[ -f $runtime_config/systemd/user/omarchy-spotify.service ]]
-grep -q 'kept modified unit file' "$test_root/remove-purge.err"
+grep -q 'Kept shared Omarchy Spotify unit file' "$test_root/remove-purge.log"
+! grep -q 'kept modified unit file' "$test_root/remove-purge.err"
 ! grep -q -- '--user disable --now' "$systemctl_log"
 [[ ! -e $runtime_config/omarchy-spotify ]]
 [[ ! -e $runtime_config/omarchy-spotify.bak.20260827000000 ]]
@@ -719,6 +721,59 @@ grep -q 'kept modified unit file' "$test_root/remove-consent-runtime.log"
 [[ ! -e $custom_runtime/omarchy-spotify-backend ]]
 [[ -f $runtime_config/systemd/user/omarchy-spotify.service ]]
 rm -rf -- "$test_root/runtime-lib-foreign" "$runtime_config/systemd"
+
+# A backend marker never authorizes unit removal: the original plugin ships
+# byte-identical units from the same fork lineage, so a marker-gated purge
+# must leave them. Only explicit consent removes a unit that byte-matches
+# what this plugin last shipped.
+marker_runtime="$test_root/runtime-lib-marker/marker-runtime"
+mkdir -p "$marker_runtime" "$runtime_config/systemd/user"
+printf 'aria\n' >"$marker_runtime/installed-by"
+cat >"$runtime_config/systemd/user/omarchy-spotify.service" <<'UNIT'
+[Unit]
+Description=Omarchy Spotify plugin playback backend
+Documentation=https://github.com/stappmus/QuickshellSpotify
+After=graphical-session.target sound.target
+Wants=sound.target
+Conflicts=omarchy-spotifyd.service
+
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+Environment=PULSE_LATENCY_MSEC=30
+Environment=TOKIO_WORKER_THREADS=2
+ExecStart=%h/.local/lib/omarchy-spotify/omarchy-spotify-backend --config-path=%h/.config/omarchy-spotify/spotifyd.conf
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=75 77 78
+TimeoutStopSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+UNIT
+unit_sha=$(sha256sum -- "$runtime_config/systemd/user/omarchy-spotify.service")
+unit_sha=${unit_sha%% *}
+[[ $unit_sha == b2d1f3f36ffc518cd1735f7b1b0f4281d092f0157b2b4bffdc78d720dbe70c27 ]]
+env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
+  "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
+  "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
+  "ARIA_RUNTIME_DIR=$marker_runtime" \
+  "$source_root/scripts/remove-runtime.sh" --purge \
+  >"$test_root/remove-marker-unit.log" 2>&1
+grep -q "Kept shared Omarchy Spotify unit file" "$test_root/remove-marker-unit.log"
+[[ -f $runtime_config/systemd/user/omarchy-spotify.service ]]
+grep -q "Pass --include-shared" "$test_root/remove-marker-unit.log"
+env "PATH=$mock_bin:$PATH" "HOME=$runtime_home" \
+  "XDG_CONFIG_HOME=$runtime_config" "XDG_CACHE_HOME=$runtime_cache" \
+  "XDG_STATE_HOME=$runtime_state" "XDG_RUNTIME_DIR=$runtime_session" \
+  "ARIA_RUNTIME_DIR=$marker_runtime" \
+  "$source_root/scripts/remove-runtime.sh" --purge --include-shared \
+  >"$test_root/remove-marker-consent.log" 2>&1
+[[ ! -e $runtime_config/systemd/user/omarchy-spotify.service ]]
+rm -rf -- "$test_root/runtime-lib-marker" "$runtime_config/systemd"
 
 # Static checks keep the scripts honest about the current architecture.
 grep -q 'purge_args=(--purge)' "$source_root/scripts/remove-plugin.sh"
