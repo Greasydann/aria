@@ -425,6 +425,11 @@ Item {
   property int playlistItemsStatus: 0
   property int playlistItemsSerial: 0
   property int playlistRestoreTargetCount: 0
+  // Background-drain bookkeeping for a plain playlist open: pages spent out
+  // of Api.PLAYLIST_DRAIN_PAGE_BUDGET and the item count the previous page
+  // ended on (a page that does not grow past it ends the drain).
+  property int playlistDrainPages: 0
+  property int playlistDrainCountBeforeRequest: 0
   property var selectedPlaylist: null
   property string currentUserId: ""
   property string currentUserName: ""
@@ -2114,6 +2119,8 @@ Item {
     playlistItemsLoading = false
     playlistRestoreTargetCount = Api.normalizedPlaylistRestoreCount(
       restoredItemCount)
+    playlistDrainPages = 0
+    playlistDrainCountBeforeRequest = 0
     selectedPlaylist = playlist
     playlistItems = []
     playlistItemsNext = ""
@@ -2174,13 +2181,25 @@ Item {
           append, page.next)
         root.playlistItems = playlistPage.items
         root.playlistItemsNext = playlistPage.next
+        // A continuation pointing at the page just fetched would loop the
+        // chain forever; end it quietly and leave the rest to manual
+        // loading.
+        if (append && root.playlistItemsNext
+          && root.playlistItemsNext === path) {
+          root.playlistRestoreTargetCount = 0
+          return
+        }
         if (Api.playlistRestoreShouldContinue(root.playlistItems.length,
             root.playlistRestoreTargetCount, root.playlistItemsNext))
           root.loadPlaylistItems(true, true)
-        else if (Api.playlistDrainShouldContinue(root.playlistRestoreTargetCount,
-            root.playlistItemsNext))
+        else if (Api.playlistDrainShouldContinue(
+            root.playlistRestoreTargetCount, root.playlistItemsNext,
+            root.playlistDrainPages, root.playlistItems.length,
+            root.playlistDrainCountBeforeRequest)) {
+          root.playlistDrainPages++
+          root.playlistDrainCountBeforeRequest = root.playlistItems.length
           root.loadPlaylistItems(true, true)
-        else root.playlistRestoreTargetCount = 0
+        } else root.playlistRestoreTargetCount = 0
       })
   }
 

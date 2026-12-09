@@ -1031,16 +1031,26 @@ TestCase {
       "https://attacker.example/items?offset=50"))
   }
 
-  function test_playlistDrain_continuesOnlyOnPlainOpensWithAnotherPage() {
+  function test_playlistDrain_boundedAndStopsOnNoProgress() {
     var nextUrl = Api.API_BASE + "/playlists/list/items?offset=50"
-    verify(Api.playlistDrainShouldContinue(0, nextUrl))
-    verify(Api.playlistDrainShouldContinue(undefined, nextUrl))
-    verify(!Api.playlistDrainShouldContinue(0, ""))
-    verify(!Api.playlistDrainShouldContinue(0, undefined))
-    verify(!Api.playlistDrainShouldContinue(0,
-      "https://attacker.example/items?offset=50"))
+    // A plain open drains while pages remain, the budget is unspent, and
+    // the previous page grew the list.
+    verify(Api.playlistDrainShouldContinue(0, nextUrl, 0, 50, 0))
+    verify(Api.playlistDrainShouldContinue(0, nextUrl, 199, 100, 50))
     // A restore target owns the chain instead of the drain.
-    verify(!Api.playlistDrainShouldContinue(150, nextUrl))
+    verify(!Api.playlistDrainShouldContinue(150, nextUrl, 0, 50, 0))
+    // No further pages.
+    verify(!Api.playlistDrainShouldContinue(0, "", 0, 50, 0))
+    verify(!Api.playlistDrainShouldContinue(0, undefined, 0, 50, 0))
+    // Page budget spent: 200 pages × 50 items is the 10,000-item ceiling
+    // restores also observe.
+    verify(!Api.playlistDrainShouldContinue(0, nextUrl, 200, 10000, 9950))
+    verify(!Api.playlistDrainShouldContinue(0, nextUrl, 201, 100, 50))
+    // A page that adds nothing ends the drain.
+    verify(!Api.playlistDrainShouldContinue(0, nextUrl, 3, 150, 150))
+    // Off-host continuations are never followed.
+    verify(!Api.playlistDrainShouldContinue(0,
+      "https://attacker.example/items?offset=50", 0, 50, 0))
   }
 
   function test_playbackBodies() {

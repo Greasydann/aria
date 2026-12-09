@@ -1,3 +1,10 @@
+## 1.2.27 (2026-12-09)
+
+- The background load that pulls a whole playlist in on open is now bounded:
+  at most 200 pages (the same 10,000-item ceiling restores observe), the
+  chain stops when a page adds nothing or a continuation points at the page
+  just fetched, and anything left over stays reachable through "Load more".
+
 ## 1.2.26 (2026-12-09)
 
 - Opening a playlist now loads all of its tracks in the background, so the

@@ -2073,11 +2073,23 @@ function playlistRestoreShouldContinue(itemCount, targetCount, next) {
   return playlistRestorePending(itemCount, targetCount, false, next)
 }
 
-// A plain playlist open carries no restore target: drain every remaining
-// page in the background so the whole playlist is in memory for filtering
-// and searching without a manual "Load more". Restores keep their own path.
-function playlistDrainShouldContinue(targetCount, next) {
-  return Math.floor(Number(targetCount) || 0) <= 0 && safeApiUrl(next) !== ""
+// A plain playlist open carries no restore target: drain remaining pages in
+// the background so the whole playlist is in memory for filtering and
+// searching without a manual "Load more". The drain is bounded like a
+// restore — at most PLAYLIST_DRAIN_PAGE_BUDGET pages (the same 10,000-item
+// ceiling) and only while each page grows the list. A repeated or
+// non-progressing page ends the drain quietly; the rest stays reachable
+// through "Load more".
+var PLAYLIST_DRAIN_PAGE_BUDGET = 200
+
+function playlistDrainShouldContinue(targetCount, next, pagesRequested,
+  itemCount, countBeforeRequest) {
+  if (Math.floor(Number(targetCount) || 0) > 0) return false
+  if (safeApiUrl(next) === "") return false
+  if (Math.floor(Number(pagesRequested) || 0) >= PLAYLIST_DRAIN_PAGE_BUDGET)
+    return false
+  return Math.floor(Number(itemCount) || 0)
+    > Math.floor(Number(countBeforeRequest) || 0)
 }
 
 function searchTypeKey(type) {
