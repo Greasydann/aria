@@ -1,3 +1,11 @@
+## 1.2.25 (2026-12-09)
+
+- Searching inside Liked Songs or a playlist now reaches every song, not just
+  the loaded ones. The background scan keeps paging through the whole
+  collection instead of pausing for a click, and a rate-limit cooldown waits
+  out and resumes the scan instead of ending it, so one busy minute can no
+  longer leave the rest of the list unsearchable.
+
 ## 1.2.24 (2026-12-05)
 
 - Preparation no longer moves the shared `spotifyd.conf` into Aria's tree during
