@@ -2122,7 +2122,7 @@ Item {
     loadPlaylistItems(false)
   }
 
-  function loadPlaylistItems(append) {
+  function loadPlaylistItems(append, quiet) {
     if (!selectedPlaylist || !selectedPlaylist.id || playlistItemsLoading) return
     var path = append ? playlistItemsNext
       : "/playlists/" + encodeURIComponent(String(selectedPlaylist.id)) + "/items"
@@ -2147,7 +2147,10 @@ Item {
             root.playlistItemsStatus = status
             root.playlistItemsError = hidden ? "" : error
           }
-          if (!hidden || append) root.fail(error)
+          // A background drain stays quiet when a page fails: the list
+          // simply stops growing, and "Load more" or a filter scan can
+          // pick the load up again later.
+          if (!hidden || (append && quiet !== true)) root.fail(error)
           return
         }
         var fallbackPosition = append && root.playlistItems.length
@@ -2173,7 +2176,10 @@ Item {
         root.playlistItemsNext = playlistPage.next
         if (Api.playlistRestoreShouldContinue(root.playlistItems.length,
             root.playlistRestoreTargetCount, root.playlistItemsNext))
-          root.loadPlaylistItems(true)
+          root.loadPlaylistItems(true, true)
+        else if (Api.playlistDrainShouldContinue(root.playlistRestoreTargetCount,
+            root.playlistItemsNext))
+          root.loadPlaylistItems(true, true)
         else root.playlistRestoreTargetCount = 0
       })
   }

@@ -1031,6 +1031,18 @@ TestCase {
       "https://attacker.example/items?offset=50"))
   }
 
+  function test_playlistDrain_continuesOnlyOnPlainOpensWithAnotherPage() {
+    var nextUrl = Api.API_BASE + "/playlists/list/items?offset=50"
+    verify(Api.playlistDrainShouldContinue(0, nextUrl))
+    verify(Api.playlistDrainShouldContinue(undefined, nextUrl))
+    verify(!Api.playlistDrainShouldContinue(0, ""))
+    verify(!Api.playlistDrainShouldContinue(0, undefined))
+    verify(!Api.playlistDrainShouldContinue(0,
+      "https://attacker.example/items?offset=50"))
+    // A restore target owns the chain instead of the drain.
+    verify(!Api.playlistDrainShouldContinue(150, nextUrl))
+  }
+
   function test_playbackBodies() {
     compare(JSON.stringify(Api.playbackBody({
       kind: "context", type: "playlist", uri: "spotify:playlist:abc"

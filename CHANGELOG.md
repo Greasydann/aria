@@ -1,3 +1,11 @@
+## 1.2.26 (2026-12-09)
+
+- Opening a playlist now loads all of its tracks in the background, so the
+  "Load more" button is gone and the in-context search covers every track
+  from the moment the playlist appears. Playlists larger than the 10,000-item
+  safety ceiling keep manual loading, and a failed background page stays
+  quiet instead of surfacing an error for a load you never asked for.
+
 ## 1.2.25 (2026-12-09)
 
 - Searching inside Liked Songs or a playlist now reaches every song, not just

@@ -2073,6 +2073,13 @@ function playlistRestoreShouldContinue(itemCount, targetCount, next) {
   return playlistRestorePending(itemCount, targetCount, false, next)
 }
 
+// A plain playlist open carries no restore target: drain every remaining
+// page in the background so the whole playlist is in memory for filtering
+// and searching without a manual "Load more". Restores keep their own path.
+function playlistDrainShouldContinue(targetCount, next) {
+  return Math.floor(Number(targetCount) || 0) <= 0 && safeApiUrl(next) !== ""
+}
+
 function searchTypeKey(type) {
   var value = String(type || "track")
   if (value === "artist") return "artists"
