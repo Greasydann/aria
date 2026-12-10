@@ -1,4 +1,5 @@
 ## 1.2.30 (2026-12-10)
+- Pausing and pressing play again now resumes the exact paused track at its paused position - the recent-history candidate no longer hijacks pause-resume; a refused play is arbitrated by the verify loop instead of blindly escalating.
 
 - Every playback command (play, pause, next, previous) now runs through one
   verify-and-resend loop: after a command is sent, Aria re-checks the receiver

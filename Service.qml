@@ -3984,12 +3984,45 @@ Item {
     return true
   }
 
+  // The receiver is paused on a track it still holds: resume THAT session
+  // instead of jumping to the recent-history candidate (which can be an
+  // older track and used to hijack pause-resume). A no-body play with an
+  // explicit device resumes the device's own paused playback natively, at
+  // the position it paused on - Connect receivers ignore position_ms on
+  // uris plays, so the bodyless form is the only one that honors position.
+  // The verify loop escalates to the candidate when Spotify drops the
+  // command, so a receiver wedged at context end still recovers.
+  function resumePausedTrack() {
+    if (playing || localPlaybackStopped) return false
+    var state = remotePlayback
+    if (!state || state.playing !== false || !state.item
+        || !state.item.uri) return false
+    var deviceId = playbackTargetId(controlDeviceId())
+    if (!deviceId) return false
+    spotifyApi.request("PUT", "/me/player/play", { device_id: deviceId }, null,
+      function(status, payload, error) {
+        if (error)
+          console.warn("aria api fail: paused-track resume refused - "
+            + error)
+        // A refused play may still have been applied: Spotify sometimes
+        // answers a redundant play on the already-active receiver with 403
+        // and performs it anyway, so the verify loop arbitrates instead of
+        // escalating blindly. It clears once the receiver plays and falls
+        // back to the last-played candidate only if it is still paused.
+        armPlaybackVerify("play", "PUT", "/me/player/play",
+          { device_id: deviceId }, null, false)
+        root.loadPlaybackState()
+      })
+    return true
+  }
+
   // A single retry for the first play press on a cold receiver: the last
   // context is still being fetched, so the first press parks and this runs
   // once the candidate has landed (or falls back to the receiver's own
   // queue, which resumes a context the receiver still holds).
   function retryIdlePlay() {
     if (playing || localPlaybackStopped) return
+    if (resumePausedTrack()) return
     if (resumeLastPlayed()) return
     if (soloistTarget()) {
       soloistCtl(["play"])
@@ -4016,23 +4049,24 @@ Item {
       showMediaOsd(playing ? "pause" : "play")
       return
     }
-    // Pressing play on an idle player brings the last context back through
-    // the Web API: the receiver's own queue is empty after a restart, so
-    // "soloist ctl play" would silently do nothing. The playing check lives
-    // inside resumePlaybackAvailable, so a pause press falls through.
-    if (resumeLastPlayed()) {
+    // Play press on an idle player, most specific first: resume the track
+    // the receiver itself is paused on, then the recent-history candidate,
+    // then park while the candidate is still loading. The receiver's own
+    // queue is empty after a restart, so "soloist ctl play" would silently
+    // do nothing - every fallback here goes through the Web API.
+    if (!playing) {
       showMediaOsd("play")
-      return
-    }
-    // The last context is still loading (fresh shell, cold receiver): park
-    // this first press and retry once the candidate has arrived. Without a
-    // web session there is nothing to wait for.
-    if (!playing && !resumeCandidate && !resumeCandidateLoading
-        && !localPlaybackStopped && webAuthManager.loggedIn) {
-      showMediaOsd("play")
-      loadResumeCandidate(true)
-      resumeRetryTimer.restart()
-      return
+      if (resumePausedTrack()) return
+      if (resumeLastPlayed()) return
+      // The last context is still loading (fresh shell, cold receiver):
+      // park this first press and retry once the candidate has arrived.
+      // Without a web session there is nothing to wait for.
+      if (!resumeCandidate && !resumeCandidateLoading
+          && !localPlaybackStopped && webAuthManager.loggedIn) {
+        loadResumeCandidate(true)
+        resumeRetryTimer.restart()
+        return
+      }
     }
     var nextState = playing ? "pause" : "play"
     showMediaOsd(nextState)
