@@ -1988,12 +1988,37 @@ TestCase {
   }
 
   function test_resumePlaybackAvailable_needsIdleReceiverAndCandidate() {
+    // "playing" is Aria's synced playback state: a stale playing track from
+    // the last session must not block a resume when the receiver queue is
+    // actually empty, so only an actively playing receiver blocks it.
     var candidate = { item: { uri: "spotify:track:t1", name: "x" } }
     compare(Api.resumePlaybackAvailable(false, candidate), true)
     compare(Api.resumePlaybackAvailable(true, candidate), false)
+    compare(Api.resumePlaybackAvailable(true, null), false)
     compare(Api.resumePlaybackAvailable(false, null), false)
     compare(Api.resumePlaybackAvailable(false, { item: null }), false)
     compare(Api.resumePlaybackAvailable(false, { item: { uri: "" } }), false)
+  }
+
+  function test_verifyPlaybackNeedsResend_onlyFirstIdleSerialMatch() {
+    // Accepted-but-silent play: fresh state not playing, same playback
+    // intent, first attempt.
+    compare(Api.verifyPlaybackNeedsResend(
+      { is_playing: false }, false, 7, 7, false), true)
+    // Already playing: nothing to resend.
+    compare(Api.verifyPlaybackNeedsResend(
+      { is_playing: true }, true, 7, 7, false), false)
+    compare(Api.verifyPlaybackNeedsResend(
+      { is_playing: false }, true, 7, 7, false), false)
+    // User started a different play intent meanwhile.
+    compare(Api.verifyPlaybackNeedsResend(
+      { is_playing: false }, false, 8, 7, false), false)
+    // One resend maximum.
+    compare(Api.verifyPlaybackNeedsResend(
+      { is_playing: false }, false, 7, 7, true), false)
+    // No fresh payload means no verdict.
+    compare(Api.verifyPlaybackNeedsResend(
+      null, false, 7, 7, false), false)
   }
 
   function test_resolveSoloistBin_prefersSettingThenHome() {

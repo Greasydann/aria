@@ -204,7 +204,17 @@ Item {
     }
     url = Api.appendQuery(url, job.query)
 
-    if (nativeSession && !job.useAuth) {
+    // Only reads ride the native session by default. Mutations (play, pause,
+    // seek, queue, saves) go through the Web API instead: the embedded
+    // session sends them as connect commands that Spotify can accept and
+    // then drop on a waking receiver, which surfaced as accepted-but-silent
+    // playback. The Web API path needs the full-scope OAuth session (the
+    // native streaming token is rejected with 401); without it the native
+    // path stays the fallback.
+    var isMutation = String(job.method || "GET").toUpperCase() !== "GET"
+    var mutationViaWebApi = isMutation && !job.useAuth
+      && webAuth && webAuth.loggedIn === true
+    if (nativeSession && !job.useAuth && !mutationViaWebApi) {
       job.sentAt = now()
       job.activeDeadlineAt = job.sentAt + 45000
       handle.xhr = nativeSession.request(job.method, job.path, job.query, job.body,
@@ -221,7 +231,8 @@ Item {
       return
     }
 
-    var tokenSource = job.useAuth && webAuth ? webAuth : auth
+    var tokenSource = (job.useAuth || mutationViaWebApi) && webAuth
+      ? webAuth : auth
     tokenSource.withAccessToken(function(token, tokenError) {
       if (handle.aborted) {
         releaseRequestSlot(handle)

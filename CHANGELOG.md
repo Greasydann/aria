@@ -1,3 +1,18 @@
+## 1.2.29 (2026-12-10)
+
+- Pressing play on an idle player now always brings music back: the last
+  context resumes through the Web API even when the bar still shows the
+  previous track, the first press on a fresh session waits briefly for the
+  last context to load and then retries once, and the receiver is probed
+  for instead of failing the very first play of a session. Accepted-but-
+  silent plays are detected and resent once, a rate-limited device poll no
+  longer burns the retry budget, a swallowed device-discovery failure is
+  now logged, and "Waking Aria…" shows while the receiver is being found.
+- Playback commands (play, pause, skip, queue) now go through the Web API
+  directly when the full-scope Spotify session is signed in. The embedded
+  session previously relayed them as connect commands that Spotify could
+  accept and then silently drop on a waking receiver.
+
 ## 1.2.28 (2026-12-10)
 
 - Liked Songs, Albums, Artists, Podcasts and Episodes now load their whole

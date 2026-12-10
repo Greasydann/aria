@@ -474,7 +474,7 @@ Item {
   property bool resumeCandidateLoading: false
   property real resumeCandidateLoadedAt: 0
   readonly property bool canResumeLastPlayed: Api.resumePlaybackAvailable(
-    hasMedia, resumeCandidate)
+    playing, resumeCandidate)
   readonly property var lastPlayedItem: canResumeLastPlayed
     ? resumeCandidate.item : null
   // Play is usable either with live media or with a last play to fall back to.
@@ -601,6 +601,10 @@ Item {
   readonly property bool lastRadioPlaying: !!lastRadioPlaylist
     && radioContextSelected && playing
   property bool localActivationRequested: false
+  // Playback intent awaiting a "did it actually start" check: the receiver
+  // accepted the play request but the transport may still be silent. Holds
+  // { deviceId, body, playbackSerial, retried }.
+  property var pendingPlaybackVerify: null
   property int deviceProbeAttempts: 0
   // The real Soloist Spotify-Connect receiver, as last reported by live
   // playback state. The devices endpoint can blink Soloist out while it
@@ -3194,6 +3198,9 @@ Item {
         }
         if (shouldDiscover) {
           root.pendingDeviceLoadError = error || ""
+          if (error)
+            console.warn("aria api fail: device discovery poll failed -",
+              String(error).slice(0, 120))
           if (spotifyConnectManager.loading) return
           spotifyConnectManager.refresh()
         } else {
@@ -3563,6 +3570,7 @@ Item {
     pendingPlaybackMessage = ""
     pendingPlaybackRadio = null
     pendingPlaybackSerial = 0
+    pendingPlaybackVerify = null
     officialSpotifyLaunchWaitAttempts = 0
     if (keepActivation !== true) localActivationRequested = false
   }
@@ -3590,6 +3598,14 @@ Item {
       }
       // Soloist-only: never fall back to the official app or the embedded
       // omarchy-spotify backend device for audio.
+      // A rate-limited device poll cannot see the receiver; wait it out
+      // without spending the retry budget.
+      if (root.spotifyApi.rateLimitedUntil > Date.now()) {
+        deviceProbeTimer.restart()
+        return
+      }
+      if (root.deviceProbeAttempts >= 3 && root.statusMessage === "")
+        root.statusMessage = "Waking Aria…"
       root.deviceProbeAttempts++
       if (root.deviceProbeAttempts < 20) {
         deviceProbeTimer.restart()
@@ -3649,8 +3665,11 @@ Item {
       return
     }
 
-    fail("Soloist (Aria) is not available as a playback device. Make sure it is running and logged in, then try again")
-    clearPendingPlayback()
+    // No receiver is visible yet: the device lists load lazily and Soloist's
+    // Connect registration can blink. Keep the play intent pending and probe
+    // for the receiver instead of failing the very first play of a session.
+    deviceProbeAttempts = 0
+    deviceProbeTimer.restart()
   }
 
   function sendPendingPlayback(deviceIdInput) {
@@ -3689,6 +3708,12 @@ Item {
             if (playbackSerial === root.radioSerial)
               root.radioContextSelected = !!radioPlaylist
             if (successMessage) root.succeed(successMessage)
+            // Local receivers can accept a play request while their
+            // pipeline is still starting and silently drop it; watch for
+            // that and resend once.
+            pendingPlaybackVerify = target && target.local
+              ? { deviceId: deviceId, body: body,
+                playbackSerial: playbackSerial, retried: false } : null
             root.loadPlaybackState()
             playbackFollowUpTimer.restart()
             return
@@ -3715,6 +3740,41 @@ Item {
         }, { priority: "interactive", retryRateLimit: false })
     }
     dispatch(false)
+  }
+
+  // Playback follow-up: refresh the transport state, and if a local play
+  // request was accepted but the receiver stayed silent, resend the exact
+  // same intent once. The play endpoint takes an explicit device_id, so no
+  // Spotify-transfer wake is needed (transfer is unreliable for Soloist).
+  function verifyPendingPlayback() {
+    if (root.auth.loggedIn && !root.remotePlaybackLoading)
+      root.loadPlaybackState()
+    var verify = pendingPlaybackVerify
+    if (!verify) return
+    if (verify.retried || root.radioSerial !== verify.playbackSerial) {
+      pendingPlaybackVerify = null
+      return
+    }
+    spotifyApi.request("GET", "/me/player", { additional_types: "episode" },
+      null, function(status, payload, error) {
+        var check = root.pendingPlaybackVerify
+        if (!check || check !== verify) return
+        if (error || !Api.verifyPlaybackNeedsResend(payload, root.playing,
+            root.radioSerial, check.playbackSerial, check.retried)) {
+          if (!error) root.pendingPlaybackVerify = null
+          return
+        }
+        check.retried = true
+        spotifyApi.request("PUT", "/me/player/play",
+          { device_id: check.deviceId }, check.body,
+          function(playStatus, playPayload, playError) {
+            var done = root.pendingPlaybackVerify
+            if (!done || done !== check) return
+            root.pendingPlaybackVerify = null
+            if (playError) root.fail(playError)
+            else root.loadPlaybackState()
+          }, { priority: "interactive", retryRateLimit: false })
+      })
   }
 
   function startRadio(item) {
@@ -3870,8 +3930,8 @@ Item {
     resumeCandidateLoadedAt = Date.now()
     spotifyApi.request("GET", "/me/player/recently-played", { limit: 5 }, null,
       function(status, payload, error) {
-        if (expected !== root.dataSerial) return
         root.resumeCandidateLoading = false
+        if (expected !== root.dataSerial) return
         if (error) return
         root.resumeCandidate = Api.resumeCandidateFromRecentlyPlayed(payload, 192)
         root.resumeCandidateLoadedAt = Date.now()
@@ -3883,10 +3943,21 @@ Item {
   // which also brings up the local receiver when it has idled out.
   function resumeLastPlayed() {
     var candidate = resumeCandidate
-    if (!Api.resumePlaybackAvailable(hasMedia, candidate)) return false
+    if (!Api.resumePlaybackAvailable(playing, candidate)) return false
     playItem(candidate.item, null, candidate.contextUri,
       "Resuming " + String(candidate.item.name || ""))
     return true
+  }
+
+  // A single retry for the first play press on a cold receiver: the last
+  // context is still being fetched, so the first press parks and this runs
+  // once the candidate has landed (or falls back to the receiver's own
+  // queue, which resumes a context the receiver still holds).
+  function retryIdlePlay() {
+    if (playing || localPlaybackStopped) return
+    if (resumeLastPlayed()) return
+    if (soloistTarget()) { soloistCtl(["play"]); return }
+    remotePlayerAction("PUT", "/me/player/play", controlQuery())
   }
 
   function showMediaOsd(state, text) {
@@ -3905,8 +3976,22 @@ Item {
       showMediaOsd(playing ? "pause" : "play")
       return
     }
-    if (!hasMedia && resumeLastPlayed()) {
+    // Pressing play on an idle player brings the last context back through
+    // the Web API: the receiver's own queue is empty after a restart, so
+    // "soloist ctl play" would silently do nothing. The playing check lives
+    // inside resumePlaybackAvailable, so a pause press falls through.
+    if (resumeLastPlayed()) {
       showMediaOsd("play")
+      return
+    }
+    // The last context is still loading (fresh shell, cold receiver): park
+    // this first press and retry once the candidate has arrived. Without a
+    // web session there is nothing to wait for.
+    if (!playing && !resumeCandidate && !resumeCandidateLoading
+        && !localPlaybackStopped && webAuthManager.loggedIn) {
+      showMediaOsd("play")
+      loadResumeCandidate(true)
+      resumeRetryTimer.restart()
       return
     }
     var nextState = playing ? "pause" : "play"
@@ -4206,6 +4291,8 @@ Item {
     clearPendingPlayback()
     resumeCandidate = null
     resumeCandidateLoadedAt = 0
+    resumeCandidateLoading = false
+    resumeRetryTimer.stop()
     radioContextSelected = false
     playlists = []
     playlistsLoaded = false
@@ -4586,6 +4673,13 @@ Item {
   }
 
   Timer {
+    id: resumeRetryTimer
+    interval: 2500
+    repeat: false
+    onTriggered: root.retryIdlePlay()
+  }
+
+  Timer {
     id: visibleLocalDeviceRefreshTimer
     interval: 750
     repeat: false
@@ -4602,8 +4696,7 @@ Item {
   Timer {
     id: playbackFollowUpTimer
     interval: 2000
-    onTriggered: if (root.auth.loggedIn && !root.remotePlaybackLoading)
-      root.loadPlaybackState()
+    onTriggered: root.verifyPendingPlayback()
   }
 
   Timer {

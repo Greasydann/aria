@@ -472,6 +472,18 @@ function mediaKeyActivityCurrent(lastActiveAt, now, windowMs) {
   return lastActiveAt > 0 && now - lastActiveAt < windowMs
 }
 
+// Decide whether an accepted play request must be resent. Spotify returns
+// 204 for /me/player/play even when the receiver drops it while waking, so
+// the follow-up check compares fresh playback state against the intent.
+// Only the first attempt resends, and only while the user has not started
+// something else (serial match) and nothing is actually playing.
+function verifyPlaybackNeedsResend(payload, playing, serialCurrent, verifySerial, retried) {
+  if (retried) return false
+  if (Number(serialCurrent) !== Number(verifySerial)) return false
+  if (playing === true) return false
+  return !!payload && payload.is_playing === false
+}
+
 function normalizedShortcutHints(value) {
   return String(value || "On") === "Off" ? "Off" : "On"
 }
@@ -728,8 +740,13 @@ function resumeCandidateFromRecentlyPlayed(payload, imageWidth) {
   return null
 }
 
-function resumePlaybackAvailable(hasMedia, candidate) {
-  return hasMedia !== true && !!candidate && !!candidate.item
+// A resume is offered whenever Aria is not actively playing and a last
+// played item is known — even if a stale synced track is still held: after
+// a shell or app restart the Soloist receiver's own queue is empty, so
+// "soloist ctl play" would silently do nothing and the last context must
+// come back through the Web API instead.
+function resumePlaybackAvailable(playing, candidate) {
+  return playing !== true && !!candidate && !!candidate.item
     && !!candidate.item.uri
 }
 

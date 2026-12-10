@@ -27,11 +27,23 @@ TestCase {
     function invalidateAccessToken() { testCase.tokenInvalidations++ }
   }
 
+  QtObject {
+    id: fakeWebAuth
+
+    property bool loggedIn: true
+
+    function withAccessToken(callback) {
+      callback(testCase.accessToken, "")
+    }
+    function invalidateAccessToken() { testCase.tokenInvalidations++ }
+  }
+
   Component {
     id: apiComponent
 
     Plugin.SpotifyApi {
       auth: fakeAuth
+      webAuth: fakeWebAuth
       now: function() { return testCase.clock }
       xhrFactory: function() {
         if (testCase.failFactory) throw new Error("factory failed")
@@ -109,7 +121,7 @@ TestCase {
     compare(requests.length, 0)
   }
 
-  function test_nativeRateLimitDelaysFurtherRequestsWithoutRepeatingMutation() {
+  function test_mutationsBypassNativeSessionAndNative429DelaysReads() {
     var calls = []
     var native = { request: function(method, path, query, body, callback) {
       calls.push(callback)
@@ -117,11 +129,17 @@ TestCase {
     }}
     var api = createTemporaryObject(apiComponent, testCase, {nativeSession:native})
     var completions = 0
+    // Mutations never ride the native session: the embedded session sends
+    // them as connect commands that Spotify can accept and then drop, so
+    // they go through the Web API directly.
     api.request("POST", "/me/playlists", null, {name:"test"}, function() { completions++ })
+    compare(calls.length, 0)
+    // A rate-limited read on the native path still delays later requests.
+    api.request("GET", "/me/tracks", null, null, function() { completions++ })
     calls[0](429, null, "Spotify is busy")
     compare(completions, 1)
     verify(api.rateLimitedUntil > clock)
-    api.request("GET", "/me/tracks", null, null, function() {})
+    api.request("GET", "/me/playlists", null, null, function() {})
     compare(calls.length, 1)
     compare(api.requestQueue.length, 1)
   }
