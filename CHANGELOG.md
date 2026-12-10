@@ -1,3 +1,13 @@
+## 1.2.30 (2026-12-10)
+
+- Every playback command (play, pause, next, previous) now runs through one
+  verify-and-resend loop: after a command is sent, Aria re-checks the receiver
+  actually applied it and resends over the Web API if Spotify accepted the
+  command but dropped it.
+- Commands issued through the Soloist receiver use the same verification, and
+  a stuck receiver that stopped accepting commands recovers on the next play.
+- A static test guard keeps playback mutations off the embedded-session
+  transport, so the accepted-but-silent playback bug class cannot resurface.
 ## 1.2.29 (2026-12-10)
 
 - Pressing play on an idle player now always brings music back: the last

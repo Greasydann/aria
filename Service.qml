@@ -601,9 +601,11 @@ Item {
   readonly property bool lastRadioPlaying: !!lastRadioPlaylist
     && radioContextSelected && playing
   property bool localActivationRequested: false
-  // Playback intent awaiting a "did it actually start" check: the receiver
-  // accepted the play request but the transport may still be silent. Holds
-  // { deviceId, body, playbackSerial, retried }.
+  // Playback intent awaiting a "did it actually apply" check: Spotify
+  // returns 204 for play, pause and skip commands even when the receiver
+  // drops them, so every playback mutation is observed once and resent at
+  // most one time. Holds
+  // { kind, method, path, query, body, serial, retried, snapshot }.
   property var pendingPlaybackVerify: null
   property int deviceProbeAttempts: 0
   // The real Soloist Spotify-Connect receiver, as last reported by live
@@ -3708,14 +3710,9 @@ Item {
             if (playbackSerial === root.radioSerial)
               root.radioContextSelected = !!radioPlaylist
             if (successMessage) root.succeed(successMessage)
-            // Local receivers can accept a play request while their
-            // pipeline is still starting and silently drop it; watch for
-            // that and resend once.
-            pendingPlaybackVerify = target && target.local
-              ? { deviceId: deviceId, body: body,
-                playbackSerial: playbackSerial, retried: false } : null
+            armPlaybackVerify("play", "PUT", "/me/player/play",
+              { device_id: deviceId }, body, false)
             root.loadPlaybackState()
-            playbackFollowUpTimer.restart()
             return
           }
           if (error && !retried && status === 404 && payload && payload.error
@@ -3742,16 +3739,41 @@ Item {
     dispatch(false)
   }
 
-  // Playback follow-up: refresh the transport state, and if a local play
-  // request was accepted but the receiver stayed silent, resend the exact
-  // same intent once. The play endpoint takes an explicit device_id, so no
-  // Spotify-transfer wake is needed (transfer is unreliable for Soloist).
+  // Snapshot the currently observed track so skip intents can be checked
+  // against what the receiver reports afterwards. Read from the polled
+  // playback state; an empty snapshot disables skip verification rather
+  // than risking a double skip on a guess.
+  function currentTrackSnapshot() {
+    var item = remotePlayback && remotePlayback.item ? remotePlayback.item : null
+    return { uri: item ? String(item.uri || "") : "",
+      progressMs: Math.round(positionSeconds * 1000) }
+  }
+
+  // Arm the one verify-and-resend pass for a playback mutation. Every play,
+  // pause and skip goes through here, whatever transport first carried it
+  // (Web API or the Soloist receiver); the resend always goes back over the
+  // Web API, whose explicit-device endpoints are the reliable control path.
+  function armPlaybackVerify(kind, method, path, query, body, retried) {
+    if (!kind) return
+    pendingPlaybackVerify = { kind: kind, method: method, path: path,
+      query: query ? Api.shallowCopy(query) : null, body: body || null,
+      serial: radioSerial, retried: retried === true,
+      snapshot: kind === "next" || kind === "previous"
+        ? currentTrackSnapshot() : null }
+    playbackFollowUpTimer.restart()
+  }
+
+  // Playback follow-up: refresh the transport state, and if an accepted
+  // command did not change what the receiver reports, resend that exact
+  // intent once over the Web API. No Spotify-transfer wake here: transfer
+  // is unreliable for the Soloist receiver, and the play endpoint takes an
+  // explicit device_id.
   function verifyPendingPlayback() {
     if (root.auth.loggedIn && !root.remotePlaybackLoading)
       root.loadPlaybackState()
     var verify = pendingPlaybackVerify
     if (!verify) return
-    if (verify.retried || root.radioSerial !== verify.playbackSerial) {
+    if (root.radioSerial !== verify.serial) {
       pendingPlaybackVerify = null
       return
     }
@@ -3759,22 +3781,35 @@ Item {
       null, function(status, payload, error) {
         var check = root.pendingPlaybackVerify
         if (!check || check !== verify) return
-        if (error || !Api.verifyPlaybackNeedsResend(payload, root.playing,
-            root.radioSerial, check.playbackSerial, check.retried)) {
-          if (!error) root.pendingPlaybackVerify = null
+        root.pendingPlaybackVerify = null
+        if (error) return
+        if (Api.playbackIntentSatisfied(check.kind, payload, check.snapshot))
           return
-        }
-        check.retried = true
-        spotifyApi.request("PUT", "/me/player/play",
-          { device_id: check.deviceId }, check.body,
-          function(playStatus, playPayload, playError) {
-            var done = root.pendingPlaybackVerify
-            if (!done || done !== check) return
-            root.pendingPlaybackVerify = null
-            if (playError) root.fail(playError)
-            else root.loadPlaybackState()
-          }, { priority: "interactive", retryRateLimit: false })
+        if (check.retried) return
+        resendPlaybackIntent(check)
       })
+  }
+
+  // The single retry for an accepted-but-dropped command. Bare plays
+  // (resuming the receiver queue) escalate to the last-played resume
+  // instead of repeating the same empty-queue request.
+  function resendPlaybackIntent(verify) {
+    if (verify.kind === "play") {
+      if (!verify.body) {
+        if (resumeLastPlayed()) return
+        remotePlayerAction("PUT", "/me/player/play", controlQuery(),
+          "play", true)
+        return
+      }
+      spotifyApi.request(verify.method, verify.path, verify.query, verify.body,
+        function(status, payload, error) {
+          if (error) root.fail(error)
+          else root.loadPlaybackState()
+        }, { priority: "interactive", retryRateLimit: false })
+      return
+    }
+    remotePlayerAction(verify.method, verify.path, verify.query,
+      verify.kind, true)
   }
 
   function startRadio(item) {
@@ -3956,8 +3991,13 @@ Item {
   function retryIdlePlay() {
     if (playing || localPlaybackStopped) return
     if (resumeLastPlayed()) return
-    if (soloistTarget()) { soloistCtl(["play"]); return }
-    remotePlayerAction("PUT", "/me/player/play", controlQuery())
+    if (soloistTarget()) {
+      soloistCtl(["play"])
+      armPlaybackVerify("play", "PUT", "/me/player/play", controlQuery(),
+        null, false)
+      return
+    }
+    remotePlayerAction("PUT", "/me/player/play", controlQuery(), "play")
   }
 
   function showMediaOsd(state, text) {
@@ -3997,7 +4037,10 @@ Item {
     var nextState = playing ? "pause" : "play"
     showMediaOsd(nextState)
     if (soloistTarget()) {
-      Quickshell.execDetached([root.soloistBin, "ctl", nextState])
+      soloistCtl([nextState])
+      armPlaybackVerify(nextState,
+        "PUT", nextState === "play" ? "/me/player/play" : "/me/player/pause",
+        controlQuery(), null, false)
       return
     }
     if (!useRemotePlayback && hasLocalPlayer && activePlayer.canTogglePlaying) {
@@ -4005,7 +4048,7 @@ Item {
       return
     }
     remotePlayerAction("PUT", playing ? "/me/player/pause" : "/me/player/play",
-      controlQuery())
+      controlQuery(), playing ? "pause" : "play")
   }
 
   function soloistCtl(args) {
@@ -4018,9 +4061,14 @@ Item {
     noteAriaMediaActivity()
     if (sendSonosControl("next", "")) { showMediaOsd("next"); return }
     showMediaOsd("next")
-    if (soloistTarget()) { soloistCtl(["next"]); return }
+    if (soloistTarget()) {
+      soloistCtl(["next"])
+      armPlaybackVerify("next", "POST", "/me/player/next", controlQuery(),
+        null, false)
+      return
+    }
     if (!useRemotePlayback && hasLocalPlayer && activePlayer.canGoNext) activePlayer.next()
-    else remotePlayerAction("POST", "/me/player/next", controlQuery())
+    else remotePlayerAction("POST", "/me/player/next", controlQuery(), "next")
   }
 
   function previous() {
@@ -4028,9 +4076,15 @@ Item {
     noteAriaMediaActivity()
     if (sendSonosControl("previous", "")) { showMediaOsd("previous"); return }
     showMediaOsd("previous")
-    if (soloistTarget()) { soloistCtl(["prev"]); return }
+    if (soloistTarget()) {
+      soloistCtl(["prev"])
+      armPlaybackVerify("previous", "POST", "/me/player/previous",
+        controlQuery(), null, false)
+      return
+    }
     if (!useRemotePlayback && hasLocalPlayer && activePlayer.canGoPrevious) activePlayer.previous()
-    else remotePlayerAction("POST", "/me/player/previous", controlQuery())
+    else remotePlayerAction("POST", "/me/player/previous", controlQuery(),
+      "previous")
   }
 
   function controlDeviceId() {
@@ -4046,11 +4100,12 @@ Item {
     return Object.keys(query).length ? query : null
   }
 
-  function remotePlayerAction(method, path, query) {
+  function remotePlayerAction(method, path, query, kind, retried) {
     apiAction(method, path, query, null, "", function(ok) {
       if (!ok) return
+      armPlaybackVerify(String(kind || ""), method, path, query, null,
+        retried === true)
       root.loadPlaybackState()
-      playbackFollowUpTimer.restart()
     })
   }
 

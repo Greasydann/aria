@@ -2000,25 +2000,52 @@ TestCase {
     compare(Api.resumePlaybackAvailable(false, { item: { uri: "" } }), false)
   }
 
-  function test_verifyPlaybackNeedsResend_onlyFirstIdleSerialMatch() {
-    // Accepted-but-silent play: fresh state not playing, same playback
-    // intent, first attempt.
-    compare(Api.verifyPlaybackNeedsResend(
-      { is_playing: false }, false, 7, 7, false), true)
-    // Already playing: nothing to resend.
-    compare(Api.verifyPlaybackNeedsResend(
-      { is_playing: true }, true, 7, 7, false), false)
-    compare(Api.verifyPlaybackNeedsResend(
-      { is_playing: false }, true, 7, 7, false), false)
-    // User started a different play intent meanwhile.
-    compare(Api.verifyPlaybackNeedsResend(
-      { is_playing: false }, false, 8, 7, false), false)
-    // One resend maximum.
-    compare(Api.verifyPlaybackNeedsResend(
-      { is_playing: false }, false, 7, 7, true), false)
-    // No fresh payload means no verdict.
-    compare(Api.verifyPlaybackNeedsResend(
-      null, false, 7, 7, false), false)
+  function test_playbackIntentSatisfied_playNeedsAudiblePlayback() {
+    // Accepted-but-silent play: still not playing means resend.
+    compare(Api.playbackIntentSatisfied("play", { is_playing: false }, null),
+      false)
+    compare(Api.playbackIntentSatisfied("play", null, null), false)
+    // Audibly playing: done.
+    compare(Api.playbackIntentSatisfied("play", { is_playing: true }, null),
+      true)
+  }
+
+  function test_playbackIntentSatisfied_pauseMootWithoutPayload() {
+    // Pause: any payload without playback counts as done; playing again
+    // means something newer took over.
+    compare(Api.playbackIntentSatisfied("pause", { is_playing: false }, null),
+      true)
+    compare(Api.playbackIntentSatisfied("pause", { is_playing: true }, null),
+      false)
+    // No payload: pause/skip are moot when nothing plays.
+    compare(Api.playbackIntentSatisfied("pause", null, null), true)
+    compare(Api.playbackIntentSatisfied("next", null, null), true)
+    // Unknown or missing kind is always satisfied.
+    compare(Api.playbackIntentSatisfied("", { is_playing: false }, null), true)
+  }
+
+  function test_playbackIntentSatisfied_skipTracksUriOrProgressReset() {
+    var snapshot = { uri: "spotify:track:a", progressMs: 60000 }
+    // Track changed: the skip landed.
+    compare(Api.playbackIntentSatisfied("next", {
+      is_playing: true, item: { uri: "spotify:track:b" },
+      progress_ms: 100
+    }, snapshot), true)
+    // Same track, progress still running: skip did not land.
+    compare(Api.playbackIntentSatisfied("next", {
+      is_playing: true, item: { uri: "spotify:track:a" },
+      progress_ms: 61000
+    }, snapshot), false)
+    // Same track but restarted (progress reset): skip landed.
+    compare(Api.playbackIntentSatisfied("previous", {
+      is_playing: true, item: { uri: "spotify:track:a" },
+      progress_ms: 500
+    }, snapshot), true)
+    // Without a snapshot we cannot judge: trust, never double-skip.
+    compare(Api.playbackIntentSatisfied("next", {
+      is_playing: true, item: { uri: "spotify:track:b" },
+      progress_ms: 100
+    }, { uri: "", progressMs: 0 }), true)
   }
 
   function test_resolveSoloistBin_prefersSettingThenHome() {

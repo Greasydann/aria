@@ -472,16 +472,34 @@ function mediaKeyActivityCurrent(lastActiveAt, now, windowMs) {
   return lastActiveAt > 0 && now - lastActiveAt < windowMs
 }
 
-// Decide whether an accepted play request must be resent. Spotify returns
-// 204 for /me/player/play even when the receiver drops it while waking, so
-// the follow-up check compares fresh playback state against the intent.
-// Only the first attempt resends, and only while the user has not started
-// something else (serial match) and nothing is actually playing.
-function verifyPlaybackNeedsResend(payload, playing, serialCurrent, verifySerial, retried) {
-  if (retried) return false
-  if (Number(serialCurrent) !== Number(verifySerial)) return false
-  if (playing === true) return false
-  return !!payload && payload.is_playing === false
+// Whether an armed playback intent is satisfied by fresh observed state
+// (the GET /me/player result; null when nothing plays anywhere). Spotify
+// returns 204 for play, pause and skip commands even when a waking receiver
+// drops them, so every playback mutation is checked against observed state
+// once and resent at most one time. kind is "play", "pause", "next" or
+// "previous"; snapshot is the pre-command track observation taken for skips
+// (may be null, in which case the command is trusted rather than resent).
+function playbackIntentSatisfied(kind, payload, snapshot) {
+  if (!kind) return true
+  if (!payload) {
+    // Nothing plays anywhere: pause and skip intents are moot; play is not.
+    return kind !== "play"
+  }
+  var isPlaying = payload.is_playing === true
+  if (kind === "play") return isPlaying
+  if (kind === "pause") return !isPlaying
+  // Skips: the track must have changed, or the position must have reset
+  // (previous at more than a few seconds restarts the same track).
+  var item = payload.item || null
+  var uri = item ? String(item.uri || "") : ""
+  var progress = Number(payload.progress_ms) || 0
+  var before = snapshot || null
+  if (before && String(before.uri || "")) {
+    if (uri && uri !== String(before.uri)) return true
+    return progress < (Number(before.progressMs) || 0) - 1500
+  }
+  // No usable pre-command observation: cannot judge, do not resend.
+  return true
 }
 
 function normalizedShortcutHints(value) {

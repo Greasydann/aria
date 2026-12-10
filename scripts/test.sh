@@ -52,4 +52,14 @@ if rg -n 'QtWebEngine|WebEngineView|WebView|playerctl|node_modules' \
   exit 1
 fi
 
+# Structural regression guard for the silent-drop bug: playback mutations
+# must never ride the embedded native session (its connect commands get
+# accepted and then dropped by Spotify). Only the transport itself and the
+# session component may reference the native request entry point.
+if rg -n 'nativeSession\.request' --glob '*.qml' . \
+  | rg -v '(^|/)SpotifyApi\.qml:|(^|/)NativeSession\.qml:'; then
+  echo "test.sh: playback mutations must not use the native session transport" >&2
+  exit 1
+fi
+
 echo "All validation and tests passed."

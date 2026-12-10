@@ -134,10 +134,29 @@ TestCase {
     // they go through the Web API directly.
     api.request("POST", "/me/playlists", null, {name:"test"}, function() { completions++ })
     compare(calls.length, 0)
+    // Every mutation shape avoids the native session, not just POST.
+    api.request("PUT", "/me/player/play", { device_id: "d" }, {uris:["spotify:track:a"]}, function() { completions++ })
+    api.request("DELETE", "/me/tracks", null, {ids:"a"}, function() { completions++ })
+    compare(calls.length, 0)
+    // They still go out over the mocked Web API transport; DELETE waits in
+    // the queue until a request slot opens.
+    var webMethods = []
+    for (var i = 0; i < requests.length; i++) webMethods.push(requests[i].method)
+    compare(webMethods, ["POST", "PUT"])
+    var queuedMethods = []
+    for (var j = 0; j < api.requestQueue.length; j++)
+      queuedMethods.push(api.requestQueue[j].method)
+    verify(queuedMethods.indexOf("DELETE") >= 0)
+    // Finish the web mutations to free the request slots (the queued
+    // DELETE then dispatches, still over the Web API).
+    complete(requests[0], 200, "{}")
+    complete(requests[1], 204, "")
+    compare(completions, 2)
+    compare(calls.length, 0)
     // A rate-limited read on the native path still delays later requests.
     api.request("GET", "/me/tracks", null, null, function() { completions++ })
     calls[0](429, null, "Spotify is busy")
-    compare(completions, 1)
+    compare(completions, 3)
     verify(api.rateLimitedUntil > clock)
     api.request("GET", "/me/playlists", null, null, function() {})
     compare(calls.length, 1)
