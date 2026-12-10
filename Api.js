@@ -2092,6 +2092,23 @@ function playlistDrainShouldContinue(targetCount, next, pagesRequested,
     > Math.floor(Number(countBeforeRequest) || 0)
 }
 
+// Library collections (Liked Songs, Albums, Artists, Podcasts, Episodes)
+// drain their remaining pages in the background after a plain load, so a
+// normal-sized library is fully in memory for filtering without a manual
+// "Load more". The chain is bounded like the playlist drain and stops on a
+// repeated or non-progressing page; larger libraries keep manual loading.
+var LIBRARY_DRAIN_PAGE_BUDGET = 100
+
+function libraryDrainShouldContinue(pagesRequested, next, requestedPath,
+  itemCount, countBeforeRequest) {
+  if (Math.floor(Number(pagesRequested) || 0) >= LIBRARY_DRAIN_PAGE_BUDGET)
+    return false
+  if (safeApiUrl(next) === "") return false
+  if (safeApiUrl(next) === safeApiUrl(requestedPath)) return false
+  return Math.floor(Number(itemCount) || 0)
+    > Math.floor(Number(countBeforeRequest) || 0)
+}
+
 function searchTypeKey(type) {
   var value = String(type || "track")
   if (value === "artist") return "artists"

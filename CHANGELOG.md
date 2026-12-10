@@ -1,3 +1,12 @@
+## 1.2.28 (2026-12-10)
+
+- Liked Songs, Albums, Artists, Podcasts and Episodes now load their whole
+  list in the background after opening, so the "Load more" button is gone
+  for normal-sized libraries and the in-context search covers every item
+  from the moment the page appears. The background chain is bounded (100
+  pages) and stops on a repeated or non-progressing page; larger libraries
+  keep manual loading, and a failed background page stays quiet.
+
 ## 1.2.27 (2026-12-09)
 
 - The background load that pulls a whole playlist in on open is now bounded:

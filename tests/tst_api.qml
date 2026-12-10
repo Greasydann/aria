@@ -1053,6 +1053,31 @@ TestCase {
       "https://attacker.example/items?offset=50", 0, 50, 0))
   }
 
+  function test_libraryDrain_boundedAndStopsOnRepeatedOrEmptyPages() {
+    var nextUrl = Api.API_BASE + "/me/tracks?offset=30"
+    // A plain load keeps paging while the budget is unspent, another page
+    // exists, the cursor moved, and the previous page grew the list.
+    verify(Api.libraryDrainShouldContinue(0, nextUrl, Api.API_BASE
+      + "/me/tracks", 30, 0))
+    verify(Api.libraryDrainShouldContinue(99, nextUrl, Api.API_BASE
+      + "/me/tracks?offset=60", 60, 30))
+    // Budget spent (100 pages).
+    verify(!Api.libraryDrainShouldContinue(100, nextUrl,
+      Api.API_BASE + "/me/tracks?offset=3030", 3030, 3000))
+    // No further pages.
+    verify(!Api.libraryDrainShouldContinue(2, "", Api.API_BASE
+      + "/me/tracks?offset=60", 90, 60))
+    // A continuation pointing back at the page just fetched would loop.
+    verify(!Api.libraryDrainShouldContinue(2, nextUrl, nextUrl, 60, 30))
+    // A page that adds nothing ends the drain.
+    verify(!Api.libraryDrainShouldContinue(2, nextUrl, Api.API_BASE
+      + "/me/tracks?offset=60", 60, 60))
+    // Off-host continuations are never followed.
+    verify(!Api.libraryDrainShouldContinue(0,
+      "https://attacker.example/me/tracks?offset=30", Api.API_BASE
+      + "/me/tracks", 30, 0))
+  }
+
   function test_playbackBodies() {
     compare(JSON.stringify(Api.playbackBody({
       kind: "context", type: "playlist", uri: "spotify:playlist:abc"

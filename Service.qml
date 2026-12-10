@@ -1782,7 +1782,10 @@ Item {
     return function(value) { return Api.normalizeContext(value, 96) }
   }
 
-  function loadLibraryCollection(kind, append, callback, serial) {
+  // drainPages counts the background-drain pages already spent on this
+  // chain: 0/undefined for plain, manual or scan-driven loads, 1+ while a
+  // plain load keeps paging itself forward.
+  function loadLibraryCollection(kind, append, callback, serial, drainPages) {
     var spec = libraryCollectionSpec(kind)
     if (root[spec.loading]) {
       if (typeof callback === "function") callback()
@@ -1794,12 +1797,18 @@ Item {
       return
     }
     var expected = serial === undefined ? dataSerial : serial
+    var pages = Math.max(0, Math.floor(Number(drainPages) || 0))
+    var countBefore = root[spec.items].length
     root[spec.loading] = true
     spotifyApi.request("GET", path, append ? null : spec.query, null,
       function(status, payload, error) {
         if (expected !== root.dataSerial) return
         root[spec.loading] = false
-        if (error) root.fail(error)
+        // Background drain pages fail quietly: the list just stops growing,
+        // and "Load more" or a filter scan can pick the load up later.
+        if (error) {
+          if (pages === 0) root.fail(error)
+        }
         else {
           var mapper = root.libraryMapper(spec.mapper)
           var page = spec.cursor
@@ -1817,6 +1826,14 @@ Item {
               && (root.discoverLoaded || root.discoverLoading))
             root.mergeDiscoverCandidates(page.items)
         }
+        // A plain load keeps paging itself forward within a bounded budget
+        // (manual and scan-driven appends stay one page at a time), so the
+        // whole collection is searchable without a "Load more" click.
+        if (!error && (append === false || pages > 0)
+          && Api.libraryDrainShouldContinue(pages, root[spec.next], path,
+            root[spec.items].length, countBefore))
+          root.loadLibraryCollection(kind, true, undefined, expected,
+            pages + 1)
         if (typeof callback === "function") callback()
       })
   }
