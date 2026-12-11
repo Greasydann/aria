@@ -32,6 +32,35 @@ requests over private stdin/stdout. Only that subcommand runs — the backend's
 embedded librespot audio engine and MPRIS interface are never started, and no
 systemd unit is enabled at login.
 
+Reads and mutations travel on different transports. The backend session
+(native streaming token) serves reads; every playback mutation — play, pause,
+next, previous — goes to the Spotify Web API directly with the full-scope
+OAuth access token when that session is signed in, because the native
+session's Connect commands are accepted by Spotify and then silently dropped
+on the local receiver. Local transport commands still run through
+`soloist ctl` first; remote devices get Web API calls. This split is guarded
+by the test suite: code outside the two transport components cannot send
+requests through the native session.
+
+Every playback command is armed for verification. Two seconds after a
+command lands, `Service` re-reads `/me/player` and checks the intent
+actually took effect — audible playback after play, silence after pause, a
+changed track or reset progress after a skip. A command Spotify accepted but
+dropped (the Web API answers 204 even when the receiver never applies it) is
+resent once over the Web API with the explicit device id; a dropped play
+without a request body escalates to the resume fallback instead of
+repeating the same refused command. Verify state is superseded and cleared
+when a newer command is issued.
+
+Resuming after a pause prefers the receiver's own held session: a play with
+no body and an explicit device id resumes natively at the paused position.
+Explicit-body plays (`uris`) cannot preserve position — Spotify ignores
+`position_ms` on them — so the recently-played candidate used when nothing
+is paused is a fallback, not the default. A 403 "Restriction violated"
+answer to a redundant resume can still mean the command was applied; that
+case is logged and left to state verification rather than escalated, which
+would restart the stale candidate over the live session.
+
 Volume sliders apply while the knob moves; the seek slider still commits on
 release so a drag cannot make the player re-buffer per frame. A drag emits a
 command per input event, so `Service` coalesces them: the first value is sent
@@ -94,8 +123,9 @@ retries the pending login or status request. The manual `prepare.sh` run stays
 available as a fallback; nothing else invokes setup implicitly.
 
 An optional second, full-scope OAuth login (`AuthManager.qml`) uses the user's
-own Spotify app client ID for the reads the native streaming token cannot do —
-listening history and top rankings on the For you page. Its refresh token
+own Spotify app client ID for what the native streaming token cannot do —
+listening history and top rankings on the For you page, and every playback
+mutation while the session is signed in (see the transport split above). Its refresh token
 lives in the same on-disk store, the login is one-time and renews itself, and
 every other feature works without it. Native protocol extensions are implemented locally using
 the existing pinned librespot dependency. Adapted JSON mapping code retains its
@@ -227,9 +257,12 @@ Neither path enables or starts a unit at login.
 ```
 
 The suite runs Omarchy manifest validation, Qt 6 QML lint, offline Qt tests with
-mocked authentication responses, shell-script and Python tests (including the
-artwork-cache helper), configuration checks, and a
-forbidden-heavyweight-dependency scan. It ends with a network-dependent check
+mocked authentication responses (including transport choke-point tests that
+prove mutations bypass the native session), shell-script and Python tests
+(including the artwork-cache helper), configuration checks, a
+forbidden-heavyweight-dependency scan, and a static guard that fails the
+suite if any file outside the two transport components routes requests
+through the native session. It ends with a network-dependent check
 of the published backend release; on an offline machine only that final step
 fails, everything before it is offline.
 
