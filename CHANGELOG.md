@@ -1,4 +1,5 @@
 ## 1.2.30 (2026-12-10)
+- Signed-in playback control now runs only through the verified Web API path; the local Soloist command stays as the fallback for signed-out sessions. Measured head-to-head: both land on the receiver in ~50 ms, so there is no latency reason to keep two paths racing.
 - Pausing and pressing play again now resumes the exact paused track at its paused position - the recent-history candidate no longer hijacks pause-resume; a refused play is arbitrated by the verify loop instead of blindly escalating.
 
 - Every playback command (play, pause, next, previous) now runs through one

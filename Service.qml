@@ -4024,7 +4024,7 @@ Item {
     if (playing || localPlaybackStopped) return
     if (resumePausedTrack()) return
     if (resumeLastPlayed()) return
-    if (soloistTarget()) {
+    if (soloistTarget() && !webAuthManager.loggedIn) {
       soloistCtl(["play"])
       armPlaybackVerify("play", "PUT", "/me/player/play", controlQuery(),
         null, false)
@@ -4053,7 +4053,9 @@ Item {
     // the receiver itself is paused on, then the recent-history candidate,
     // then park while the candidate is still loading. The receiver's own
     // queue is empty after a restart, so "soloist ctl play" would silently
-    // do nothing - every fallback here goes through the Web API.
+    // do nothing - every fallback here goes through the Web API. Signed-out
+    // sessions keep the receiver's own local control, the only transport
+    // that works without a web token.
     if (!playing) {
       showMediaOsd("play")
       if (resumePausedTrack()) return
@@ -4070,7 +4072,7 @@ Item {
     }
     var nextState = playing ? "pause" : "play"
     showMediaOsd(nextState)
-    if (soloistTarget()) {
+    if (soloistTarget() && !webAuthManager.loggedIn) {
       soloistCtl([nextState])
       armPlaybackVerify(nextState,
         "PUT", nextState === "play" ? "/me/player/play" : "/me/player/pause",
@@ -4095,7 +4097,7 @@ Item {
     noteAriaMediaActivity()
     if (sendSonosControl("next", "")) { showMediaOsd("next"); return }
     showMediaOsd("next")
-    if (soloistTarget()) {
+    if (soloistTarget() && !webAuthManager.loggedIn) {
       soloistCtl(["next"])
       armPlaybackVerify("next", "POST", "/me/player/next", controlQuery(),
         null, false)
@@ -4110,7 +4112,7 @@ Item {
     noteAriaMediaActivity()
     if (sendSonosControl("previous", "")) { showMediaOsd("previous"); return }
     showMediaOsd("previous")
-    if (soloistTarget()) {
+    if (soloistTarget() && !webAuthManager.loggedIn) {
       soloistCtl(["prev"])
       armPlaybackVerify("previous", "POST", "/me/player/previous",
         controlQuery(), null, false)
@@ -4129,7 +4131,7 @@ Item {
 
   function controlQuery(extra) {
     var query = extra ? Api.shallowCopy(extra) : ({})
-    var id = controlDeviceId()
+    var id = playbackTargetId(controlDeviceId())
     if (id) query.device_id = id
     return Object.keys(query).length ? query : null
   }
