@@ -1,6 +1,8 @@
-## Unreleased
-- A standard `omarchy plugin add` now yields working local playback: on first launch Aria downloads Spotify's official Soloist receiver from Spotify's CDN, writes the launcher and systemd user unit, and guides the two remaining user steps in Settings (paste the Soloist API key, then pick Aria in any Spotify app to pair). An existing Soloist setup is adopted and never overwritten, and builds that hit Soloist's 90-day expiry are replaced automatically on the next start.
-- The bar icon is now customizable in Settings (Spotify, Music note, Headphones, Disc, Waveform, Play, Star, Heart, Flame, Bolt, Moon, Sparkle). The chosen monochrome glyph is shown in the bar and beside Aria's name in the player; Spotify stays the default.
+## 1.2.31 (2026-12-26)
+- The bar icon is now customizable in Settings, with 30 monochrome glyphs to choose from (Spotify, music notes, headphones, instruments, weather, nature, animals and more). The chosen glyph is shown in the bar and beside Aria's name in the player; Spotify stays the default.
+- Bar icons now render exactly like the shell's own bar widgets: the ink is normalized to the same slot size and drawn through the same distance-field path, so Aria's icon is pixel-for-pixel as large and crisp as the native ones.
+- The bar's open-panel indicator is centered under the icon in every state, including when the widget widens, with sub-pixel polish so the indicator's visual center lands exactly on the glyph's center.
+- A standard `omarchy plugin add` now yields working local playback: on first launch Aria downloads Spotify's official Soloist receiver from Spotify's CDN, writes the launcher and systemd user unit, and guides the two remaining user steps in Settings (paste the Soloist API key, then pick Aria in any Spotify app to pair). An existing Soloist setup is adopted and never overwritten, and builds past Soloist's 90-day expiry are replaced automatically on the next start.
 
 ## 1.2.30 (2026-12-10)
 - Signed-in playback control now runs only through the verified Web API path; the local Soloist command stays as the fallback for signed-out sessions. Measured head-to-head: both land on the receiver in ~50 ms, so there is no latency reason to keep two paths racing.
