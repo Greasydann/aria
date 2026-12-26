@@ -6,6 +6,15 @@ import "../Api.js" as Api
 TestCase {
   name: "SpotifyApiLogic"
 
+  function test_restrictionViolated_matchesSpotify403() {
+    verify(Api.restrictionViolated(
+      "Player command failed: Restriction violated"))
+    verify(!Api.restrictionViolated("Player command failed: No active device"))
+    verify(!Api.restrictionViolated("Invalid access token"))
+    verify(!Api.restrictionViolated(""))
+    verify(!Api.restrictionViolated(null))
+  }
+
   function test_playbackBodyAcceptsQmlSequence() {
     var first = { uri: "spotify:track:first", type: "track", kind: "item" }
     var second = { uri: "spotify:track:second", type: "track", kind: "item" }

@@ -479,6 +479,13 @@ function mediaKeyActivityCurrent(lastActiveAt, now, windowMs) {
 // once and resent at most one time. kind is "play", "pause", "next" or
 // "previous"; snapshot is the pre-command track observation taken for skips
 // (may be null, in which case the command is trusted rather than resent).
+// Spotify sometimes replies 403 "Restriction violated" to a playback
+// command it applied anyway; such responses are arbitrated by the verify
+// loop instead of failing the command outright.
+function restrictionViolated(error) {
+  return String(error || "").indexOf("Restriction violated") >= 0
+}
+
 function playbackIntentSatisfied(kind, payload, snapshot) {
   if (!kind) return true
   if (!payload) {

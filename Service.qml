@@ -1565,9 +1565,15 @@ Item {
   function apiAction(method, path, query, body, successText, callback) {
     noteActivity()
     spotifyApi.request(method, path, query, body, function(status, payload, error) {
-      if (error) {
+      if (error && !Api.restrictionViolated(error)) {
         root.fail(error)
         if (typeof callback === "function") callback(false, payload)
+        return
+      }
+      if (error) {
+        // Spotify occasionally 403s a playback command it applied anyway;
+        // the verify loop arbitrates the outcome instead of failing now.
+        if (typeof callback === "function") callback(false, payload, error)
         return
       }
       root.succeed(successText)
@@ -3735,6 +3741,14 @@ Item {
               }, { priority: "interactive", retryRateLimit: false })
             return
           }
+          if (error && Api.restrictionViolated(error)) {
+            // Spotify sometimes 403s a play command it applied anyway; let
+            // the verify loop arbitrate instead of surfacing the error.
+            armPlaybackVerify("play", "PUT", "/me/player/play",
+              { device_id: deviceId }, body, false, error)
+            root.loadPlaybackState()
+            return
+          }
           if (error) { root.fail(error); return }
           root.succeed(successMessage)
           root.radioContextSelected = !!radioPlaylist
@@ -3760,11 +3774,12 @@ Item {
   // pause and skip goes through here, whatever transport first carried it
   // (Web API or the Soloist receiver); the resend always goes back over the
   // Web API, whose explicit-device endpoints are the reliable control path.
-  function armPlaybackVerify(kind, method, path, query, body, retried) {
+  function armPlaybackVerify(kind, method, path, query, body, retried, failReason) {
     if (!kind) return
     pendingPlaybackVerify = { kind: kind, method: method, path: path,
       query: query ? Api.shallowCopy(query) : null, body: body || null,
       serial: radioSerial, retried: retried === true,
+      failReason: typeof failReason === "string" ? failReason : "",
       snapshot: kind === "next" || kind === "previous"
         ? currentTrackSnapshot() : null }
     playbackFollowUpTimer.restart()
@@ -3792,7 +3807,10 @@ Item {
         if (error) return
         if (Api.playbackIntentSatisfied(check.kind, payload, check.snapshot))
           return
-        if (check.retried) return
+        if (check.retried) {
+          if (check.failReason) root.fail(check.failReason)
+          return
+        }
         resendPlaybackIntent(check)
       })
   }
@@ -3810,6 +3828,12 @@ Item {
       }
       spotifyApi.request(verify.method, verify.path, verify.query, verify.body,
         function(status, payload, error) {
+          if (Api.restrictionViolated(error)) {
+            armPlaybackVerify(verify.kind, verify.method, verify.path,
+              verify.query, verify.body, true, error)
+            root.loadPlaybackState()
+            return
+          }
           if (error) root.fail(error)
           else root.loadPlaybackState()
         }, { priority: "interactive", retryRateLimit: false })
@@ -4144,10 +4168,10 @@ Item {
   }
 
   function remotePlayerAction(method, path, query, kind, retried) {
-    apiAction(method, path, query, null, "", function(ok) {
-      if (!ok) return
+    apiAction(method, path, query, null, "", function(ok, payload, error) {
+      if (!ok && !Api.restrictionViolated(error)) return
       armPlaybackVerify(String(kind || ""), method, path, query, null,
-        retried === true)
+        retried === true, Api.restrictionViolated(error) ? error : "")
       root.loadPlaybackState()
     })
   }
