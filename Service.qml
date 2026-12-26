@@ -4022,7 +4022,11 @@ Item {
   function resumeLastPlayed() {
     var candidate = resumeCandidate
     if (!Api.resumePlaybackAvailable(playing, candidate)) return false
-    playItem(candidate.item, null, candidate.contextUri,
+    // Prefer the play's own album or playlist context; the track's album
+    // keeps Next and Previous working when the history only knows a lone
+    // track (artist, collection or queue contexts are not playable).
+    playItem(candidate.item, null,
+      candidate.contextUri || candidate.albumUri || "",
       "Resuming " + String(candidate.item.name || ""))
     return true
   }

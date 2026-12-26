@@ -1991,6 +1991,25 @@ TestCase {
     compare(collection.contextUri, "")
   }
 
+  function test_resumeCandidateFromRecentlyPlayed_fallsBackToTheTrackAlbum() {
+    var lone = Api.resumeCandidateFromRecentlyPlayed({
+      items: [{
+        context: { type: "artist", uri: "spotify:artist:x" },
+        track: {
+          id: "t9", uri: "spotify:track:t9", name: "Azul", type: "track",
+          track_number: 4,
+          album: { name: "Lo Mejor de", uri: "spotify:album:best", images: [] }
+        }
+      }]
+    }, 96)
+    compare(lone.contextUri, "")
+    compare(lone.albumUri, "spotify:album:best")
+    compare(JSON.stringify(Api.playbackBody(lone.item, null, lone.albumUri)),
+      JSON.stringify({ context_uri: "spotify:album:best",
+        offset: { position: 3 } }))
+    verify(!("uris" in Api.playbackBody(lone.item, null, lone.albumUri)))
+  }
+
   function test_resumeCandidateFromRecentlyPlayed_skipsBrokenEntries() {
     compare(Api.resumeCandidateFromRecentlyPlayed(null, 96), null)
     compare(Api.resumeCandidateFromRecentlyPlayed({ items: [] }, 96), null)

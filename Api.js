@@ -767,6 +767,12 @@ function resumeCandidateFromRecentlyPlayed(payload, imageWidth) {
       // The play endpoint accepts album and playlist contexts. Artist and
       // collection contexts fall back to the single track.
       contextUri: /^spotify:(album|playlist):/.test(contextUri) ? contextUri : "",
+      // A lone track creates a one-track playback context whose Next and
+      // Previous are dead, so keep the track's own album as the fallback
+      // context and offset back into it.
+      albumUri: item.type === "track" && item.albumItem
+        && /^spotify:album:/.test(String(item.albumItem.uri))
+        ? String(item.albumItem.uri) : "",
       playedAt: String(entry.played_at || "")
     }
   }
