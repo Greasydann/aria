@@ -33,36 +33,6 @@ BarWidget {
   readonly property string barIconGlyph: BarIcons.glyph(barIcon)
   readonly property bool iconOnly: !spotify || vertical || !spotify.hasMedia
     || barText === ""
-  // The bar centers its open-panel indicator (the small mark under the
-  // widget while its panel is open) on this item, so the mark tracks the
-  // bar glyph instead of the middle of the whole widget.
-  readonly property alias openPanelIndicatorItem: panelIndicatorMark
-  // Bar.qml measures the mark's position with mapToItem, whose binding only
-  // re-runs when a value it reads changes — mapped geometry changes are
-  // invisible to it (the tray's drawer solves this the same way, by
-  // exposing a moving revealProgress). While our panel is open, keep this
-  // value drifting so the bar re-measures the mark every frame and the
-  // mark stays under the icon through any layout shift, in every bar
-  // region. Nothing renders from it; it only feeds the bar's measurement.
-  property real revealProgress: 0
-  SequentialAnimation {
-    running: root.popupOpen
-    loops: Animation.Infinite
-    NumberAnimation {
-      target: root
-      property: "revealProgress"
-      from: 0
-      to: 1
-      duration: 250
-    }
-    NumberAnimation {
-      target: root
-      property: "revealProgress"
-      from: 1
-      to: 0
-      duration: 250
-    }
-  }
   property bool popupOpen: false
   property bool contextMenuVisible: false
   property bool miniShortcutHelpVisible: false
@@ -649,27 +619,6 @@ BarWidget {
         color: button.foreground
         fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
         fontSize: Style.bar.iconFont
-
-        // Invisible anchor the bar reads to size and place the open-panel
-        // indicator. Living inside the glyph (and centered on it) keeps the
-        // mark under the icon no matter where the widget sits in the bar or
-        // how its slot is sized. Bar.qml draws the final mark at
-        // mark.width * 0.55, so the anchor is pre-scaled for the wanted
-        // on-screen extent; the cap keeps it from spilling past the
-        // widget's left edge while the icon hugs it.
-        Item {
-          id: panelIndicatorMark
-          anchors.centerIn: parent
-          readonly property real glyphCenter: button.glyphInset
-            + barGlyph.width / 2
-          // Fixed size: tied to the icon slot only, never to the widget's
-          // width, so the mark does not grow and shrink as the title/artist
-          // text comes and goes. The glyphCenter cap keeps it from spilling
-          // past the widget's left edge while the icon hugs it.
-          width: Math.min(Style.bar.iconSlot * 0.5 / 0.55, glyphCenter * 2)
-          height: button.height
-          visible: false
-        }
       }
 
       Item {
