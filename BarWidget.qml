@@ -640,10 +640,15 @@ BarWidget {
         anchors.verticalCenter: parent.verticalCenter
         width: Style.space(16)
         height: Style.space(16)
+        // The shell's own bar-icon recipe (BarIconButton): the ink is
+        // normalized to iconSize and rendered through the distance-field
+        // path, so Aria's glyph matches the size, weight and crispness of
+        // the native bar icons regardless of which glyph is chosen.
+        paintedSize: Style.bar.iconSize
         text: root.barIconGlyph
         color: button.foreground
         fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
-        fontSize: root.iconOnly ? Math.round(Style.bar.iconFont * 0.9) : Style.font.body
+        fontSize: Style.bar.iconFont
 
         // Invisible anchor the bar reads to size and place the open-panel
         // indicator. Living inside the glyph (and centered on it) keeps the
