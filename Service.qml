@@ -3644,6 +3644,19 @@ Item {
     pendingPlaybackMessage = String(successMessage || "")
     pendingPlaybackRadio = radioPlaylistForPlayback(item, contextUri, explicitRadio)
     pendingPlaybackSerial = playbackSerial
+
+    // Remember where the user played, so a shell or computer restart resumes
+    // in the same playlist or album instead of a context-less lone track.
+    if (contextUri && /^spotify:(album|playlist):/.test(String(contextUri)))
+      persistSession(Object.assign({}, sessionState, {
+        resumeContext: {
+          contextUri: String(contextUri),
+          trackUri: String(item.uri || ""),
+          trackNumber: item.trackNumber || 0,
+          discNumber: item.discNumber || 1,
+          playedAt: Date.now()
+        }
+      }))
     localActivationRequested = true
     deviceProbeAttempts = 0
     noteActivity()
@@ -4022,6 +4035,18 @@ Item {
   function resumeLastPlayed() {
     var candidate = resumeCandidate
     if (!Api.resumePlaybackAvailable(playing, candidate)) return false
+    // The session record remembers the playlist or album the user actually
+    // played from, so a restart carries them back into that context. The
+    // history candidate stays the fallback (its album keeps Next and
+    // Previous working when only a lone track is known, e.g. Liked Songs).
+    var remembered = sessionState && sessionState.resumeContext
+    if (remembered && remembered.contextUri
+        && /^spotify:(album|playlist):/.test(String(remembered.contextUri))
+        && String(remembered.trackUri || "") === String(candidate.item.uri || "")) {
+      playItem(candidate.item, null, String(remembered.contextUri),
+        "Resuming " + String(candidate.item.name || ""))
+      return true
+    }
     // Prefer the play's own album or playlist context; the track's album
     // keeps Next and Previous working when the history only knows a lone
     // track (artist, collection or queue contexts are not playable).
