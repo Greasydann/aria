@@ -34,6 +34,30 @@ BarWidget {
   readonly property bool iconOnly: !spotify || vertical || !spotify.hasMedia
     || barText === ""
   property bool popupOpen: false
+  readonly property alias openPanelIndicatorItem: panelIndicatorMark
+  // The bar measures the mark with mapToItem, whose binding only re-runs when
+  // a value it reads changes. While our panel is open, keep this value
+  // drifting so the bar re-measures the mark every frame and the indicator
+  // stays under the icon through any layout shift, in every bar region.
+  property real revealProgress: 0
+  SequentialAnimation {
+    running: root.popupOpen
+    loops: Animation.Infinite
+    NumberAnimation {
+      target: root
+      property: "revealProgress"
+      from: 0
+      to: 1
+      duration: 250
+    }
+    NumberAnimation {
+      target: root
+      property: "revealProgress"
+      from: 1
+      to: 0
+      duration: 250
+    }
+  }
   property bool contextMenuVisible: false
   property bool miniShortcutHelpVisible: false
   property bool popoutSwitchClosing: false
@@ -619,6 +643,21 @@ BarWidget {
         color: button.foreground
         fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
         fontSize: Style.bar.iconFont
+
+        // The bar draws its open-panel indicator under this item, so the
+        // indicator stays under the glyph even when the slot widens for the
+        // track label. Nothing renders from it; the bar only measures it.
+        Item {
+          id: panelIndicatorMark
+          anchors.centerIn: parent
+          readonly property real glyphCenter: button.glyphInset + barGlyph.width / 2
+          // An odd pixel width lets the drawn indicator's visual center land
+          // on the glyph's half-pixel center; an even width quantizes it a
+          // half pixel to the side.
+          width: Math.min(Math.floor(Style.bar.iconSlot * 0.5 / 0.55), glyphCenter * 2)
+          height: button.height
+          visible: false
+        }
       }
 
       Item {
