@@ -15,6 +15,14 @@ TestCase {
     verify(!Api.restrictionViolated(null))
   }
 
+  function test_deviceNotFound_matchesSpotify404() {
+    verify(Api.deviceNotFound(404, {error: {reason: "NO_ACTIVE_DEVICE"}}))
+    verify(!Api.deviceNotFound(404, null))
+    verify(!Api.deviceNotFound(404, {error: {reason: "UNKNOWN"}}))
+    verify(!Api.deviceNotFound(403, {error: {reason: "NO_ACTIVE_DEVICE"}}))
+    verify(!Api.deviceNotFound(null, {error: {reason: "NO_ACTIVE_DEVICE"}}))
+  }
+
   function test_playbackBodyAcceptsQmlSequence() {
     var first = { uri: "spotify:track:first", type: "track", kind: "item" }
     var second = { uri: "spotify:track:second", type: "track", kind: "item" }

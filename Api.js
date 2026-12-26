@@ -486,6 +486,14 @@ function restrictionViolated(error) {
   return String(error || "").indexOf("Restriction violated") >= 0
 }
 
+// Spotify 404s a playback command while the chosen device is still waking
+// up; such replies are arbitrated by the verify loop instead of flashing
+// "Device not found".
+function deviceNotFound(status, payload) {
+  return status === 404 && payload && payload.error
+    && payload.error.reason === "NO_ACTIVE_DEVICE"
+}
+
 function playbackIntentSatisfied(kind, payload, snapshot) {
   if (!kind) return true
   if (!payload) {

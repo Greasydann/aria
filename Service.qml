@@ -3749,7 +3749,19 @@ Item {
             root.loadPlaybackState()
             return
           }
-          if (error) { root.fail(error); return }
+          if (error && !Api.deviceNotFound(status, payload)) {
+            root.fail(error)
+            return
+          }
+          if (error) {
+            // The receiver is still waking up; Spotify rejects the command
+            // until the device answers. Let the verify loop arbitrate
+            // instead of flashing "Device not found".
+            armPlaybackVerify("play", "PUT", "/me/player/play",
+              { device_id: deviceId }, body, retried === true, error)
+            root.loadPlaybackState()
+            return
+          }
           root.succeed(successMessage)
           root.radioContextSelected = !!radioPlaylist
           root.selectedDeviceId = String(deviceId || root.selectedDeviceId)
