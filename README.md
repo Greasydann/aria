@@ -144,41 +144,57 @@ Connect player. Your music plays through Spotify's own Connect service to a
 receiver named **Aria**—the same way a Sonos or a phone would appear—with
 Aria controlling it.
 
-1. Install Soloist so `~/.local/bin/soloist` exists.
-2. Create `~/.config/soloist/env` with your developer API key:
-   `SOLOIST_API_KEY=<your key>`
-3. Start it once and pair from any Spotify app:
+Aria sets Soloist up for you. On first launch it downloads the official build
+from Spotify's CDN, writes the launcher and the systemd user unit, and enables
+them; it never overwrites a Soloist setup that already exists. What is left
+takes one minute in **Settings → Local playback**:
 
-   ```bash
-   ~/.config/soloist/launch.sh --pair
-   ```
+1. Generate your API key on Spotify's developer dashboard
+   ([Soloist key page](https://developer.spotify.com/dashboard/soloist),
+   Spotify Premium required) and paste it into Aria. Aria hands it to Soloist's
+   own storage; it never keeps a copy or logs it.
+2. Press **Pair Aria now**, then open any Spotify app, pick **Aria** in its
+   device list, and play something.
 
-   The launcher waits for the network, starts Soloist with the device name
-   **Aria**, and waits for you to pick **Aria** in your Spotify app's device
-   list.
-4. Keep it available after a reboot. Save this user service so the session
-   manager starts it at every login:
+After pairing, the receiver starts with your session and stays available after
+a reboot. Soloist builds expire after 90 days; Aria notices and updates the
+build automatically the next time it starts.
 
-   ```ini
-   # ~/.config/systemd/user/soloist.service
-   [Unit]
-   Description=Aria Spotify playback receiver
+Prefer to run it yourself? The manual equivalent:
 
-   [Service]
-   ExecStart=%h/.config/soloist/launch.sh
+```bash
+mkdir -p ~/.local/bin
+curl -fsSL https://soloist-builds.spotifycdn.com/soloist_release_x86_64.tar.gz | tar -xz -C /tmp
+install -m 755 /tmp/soloist ~/.local/bin/soloist   # arm64: soloist_release_arm64.tar.gz
+echo your-key | soloist setup-api-key              # saves the key once
+```
 
-   [Install]
-   WantedBy=default.target
-   ```
+Then use **Settings → Local playback → Pair Aria now**, or keep the manual
+launcher and unit below.
 
-   ```bash
-   mkdir -p ~/.config/systemd/user/default.target.wants
-   ln -sf ~/.config/systemd/user/soloist.service \
-     ~/.config/systemd/user/default.target.wants/soloist.service
-   ```
+To keep the receiver available after a reboot without Aria's unit, save this
+user service so the session manager starts it at every login:
 
-   The receiver starts on your next login (or after restarting the session
-   manager).
+```ini
+# ~/.config/systemd/user/soloist.service
+[Unit]
+Description=Aria Spotify playback receiver
+
+[Service]
+ExecStart=%h/.config/soloist/launch.sh
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+mkdir -p ~/.config/systemd/user/default.target.wants
+ln -sf ~/.config/systemd/user/soloist.service \
+  ~/.config/systemd/user/default.target.wants/soloist.service
+```
+
+Aria adopts that setup: it detects an existing launcher, unit, or stored key
+and never overwrites them.
 
 Aria's Settings page can also start and stop this receiver, and the device
 picker shows every Spotify Connect speaker you own, so you can send the music

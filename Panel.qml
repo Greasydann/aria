@@ -273,6 +273,38 @@ Item {
     return BarIcons.glyph(service ? service.barIcon : draftBarIcon)
   }
 
+  function localPlaybackStatusText() {
+    var setup = service ? service.soloistSetup : null
+    if (!setup || !setup.checked) return "Checking the local receiver…"
+    if (setup.installing) return "Downloading the Soloist receiver…"
+    if (setup.binState === "expired") return "Updating the Soloist receiver…"
+    if (setup.binState === "missing")
+      return "The Soloist receiver is missing. Retry setup to install it."
+    if (setup.savingKey) return "Saving your API key…"
+    if (setup.ready) return "Local playback is ready"
+    if (setup.pairing)
+      return "Pairing: open any Spotify app, pick Aria in the device list, and play something."
+    if (setup.keyReady) {
+      if (setup.loginState === "no")
+        return "Waiting for pairing: open any Spotify app, pick Aria in the device list, and play something."
+      return "Starting the local receiver…"
+    }
+    return "Local playback needs a one-time Soloist API key."
+  }
+
+  function saveSoloistKey() {
+    if (!service) return
+    var key = String(soloistKeyInput.text || "").trim()
+    if (key === "") return
+    service.soloistSetup.saveKey(key, function(ok) {
+      if (ok) soloistKeyInput.text = ""
+    })
+  }
+
+  function openSoloistKeyPage() {
+    Quickshell.execDetached(["xdg-open", "https://developer.spotify.com/dashboard/soloist"])
+  }
+
   function cycleShortcutPlayer() {
     draftShortcutPlayer = draftShortcutPlayer === "Omarchy Music app"
       ? "Full player"
@@ -6679,6 +6711,123 @@ Item {
                 onClicked: root.saveSettings(true)
               }
             }
+
+            Text {
+              text: "LOCAL PLAYBACK"
+              color: root.muted
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+              font.bold: true
+            }
+
+            BorderSurface {
+              width: parent.width
+              implicitHeight: localPlaybackStatus.implicitHeight + Style.space(16)
+              color: Style.normalFillFor(root.foreground, root.accent)
+              borderSpec: Border.controlSpec("normal", root.foreground, root.accent)
+              radius: Style.cornerRadius
+
+              Column {
+                anchors.fill: parent
+                anchors.margins: Style.space(8)
+                spacing: Style.space(4)
+
+                Text {
+                  id: localPlaybackStatus
+                  width: parent.width
+                  text: root.localPlaybackStatusText()
+                  color: root.service && root.service.soloistSetup.ready
+                    ? root.accent : root.foreground
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.body
+                  wrapMode: Text.WordWrap
+                }
+
+                Text {
+                  width: parent.width
+                  text: root.service && root.service.soloistSetup.lastError
+                    ? root.service.soloistSetup.lastError : ""
+                  color: Theme.Color.urgent
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                  wrapMode: Text.WordWrap
+                  visible: text !== ""
+                }
+              }
+            }
+
+            Flow {
+              width: parent.width
+              spacing: Style.space(4)
+              visible: root.service && root.service.soloistSetup.binReady
+                && !root.service.soloistSetup.ready
+
+              Button {
+                text: "Retry setup"
+                iconText: "󰑐"
+                foreground: root.foreground
+                visible: root.service && root.service.soloistSetup.binReady
+                enabled: root.service && !root.service.soloistSetup.installing
+                  && !root.service.soloistSetup.pairing
+                onClicked: root.service.soloistSetup.ensureReady()
+              }
+
+              Button {
+                text: root.service && root.service.soloistSetup.savingKey
+                  ? "Saving key…" : "Save API key"
+                iconText: "󰈭"
+                foreground: root.foreground
+                visible: root.service && root.soloistKeyInput.text !== ""
+                enabled: root.service && !root.service.soloistSetup.savingKey
+                onClicked: root.saveSoloistKey()
+              }
+
+              Button {
+                text: root.service && root.service.soloistSetup.pairing
+                  ? "Pairing… open any Spotify app and pick Aria"
+                  : "Pair Aria now"
+                iconText: "󰤾"
+                foreground: root.foreground
+                visible: root.service && root.service.soloistSetup.keyReady
+                  && root.service.soloistSetup.loginState !== "yes"
+                enabled: root.service && !root.service.soloistSetup.pairing
+                onClicked: root.service.soloistSetup.pair()
+              }
+            }
+
+            Column {
+              width: parent.width
+              spacing: Style.space(4)
+              visible: root.service && root.service.soloistSetup.binReady
+                && !root.service.soloistSetup.keyReady
+
+              TextField {
+                id: soloistKeyInput
+                width: parent.width
+                foreground: root.foreground
+                echoMode: TextInput.Password
+                placeholderText: "Paste your Soloist API key"
+                onAccepted: root.saveSoloistKey()
+              }
+
+              Text {
+                width: parent.width
+                text: "Generate the key on Spotify's developer dashboard (Soloist page), then paste it here. Aria hands it to Soloist's own storage and never keeps a copy."
+                color: root.muted
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                wrapMode: Text.WordWrap
+              }
+
+              Button {
+                text: "Open the Soloist key page"
+                iconText: "󰀞"
+                foreground: root.foreground
+                onClicked: root.openSoloistKeyPage()
+              }
+            }
+
+            PanelSeparator { foreground: root.foreground }
 
             Text {
               text: "SPOTIFY CONNECT"

@@ -27,7 +27,7 @@ omarchy plugin validate .
 # Lint each file separately: a single qmllint invocation over the whole
 # list can abort on large multi-file inputs, which would mask real issues.
 for qml_file in Api.js OAuth.js BarIcons.js AuthManager.qml \
-  NativeSession.qml SpotifyApi.qml SearchController.qml FilterScanController.qml SpotifyConnectManager.qml Service.qml \
+  NativeSession.qml SpotifyApi.qml SearchController.qml FilterScanController.qml SpotifyConnectManager.qml Service.qml SoloistSetup.qml \
   ArtworkCache.qml BarWidget.qml PlaybackSlider.qml ArtistLinks.qml MediaByline.qml MediaRow.qml MediaCollection.qml \
   ArtistSearchSection.qml LyricsView.qml RetryImage.qml ShortcutHint.qml \
   TransportButton.qml Panel.qml; do
@@ -43,6 +43,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$source_root/tests/test_connect_helper.py"
 PYTHONDONTWRITEBYTECODE=1 python3 "$source_root/tests/test_oauth_listener.py"
 PYTHONDONTWRITEBYTECODE=1 python3 "$source_root/tests/test_artwork_cache.py"
 "$source_root/tests/test-scripts.sh"
+"$source_root/tests/test-soloist-setup.sh"
 "$source_root/scripts/test-quickshell.sh"
 
 if rg -n 'QtWebEngine|WebEngineView|WebView|playerctl|node_modules' \

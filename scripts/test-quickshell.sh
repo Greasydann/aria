@@ -66,6 +66,9 @@ echo 'Quickshell asynchronous speaker control integration passed.'
 
 mkdir -p "$test_root/app/plugin" "$test_root/state"
 cp "$source_root/"*.qml "$source_root/"*.js "$test_root/app/plugin/"
+mkdir -p "$test_root/app/plugin/scripts"
+cp "$source_root/scripts/soloist-setup.sh" "$test_root/app/plugin/scripts/soloist-setup.sh"
+chmod +x "$test_root/app/plugin/scripts/soloist-setup.sh"
 cp -r /usr/share/omarchy/shell/Commons /usr/share/omarchy/shell/Ui "$test_root/app/"
 cp "$source_root/tests/integration/AppSmoke.qml" "$test_root/app/shell.qml"
 if [[ -z ${WAYLAND_DISPLAY:-} ]]; then

@@ -7,7 +7,7 @@ ShellRoot {
     id: host
     property var barConfig: ({layout: {centerEnd: [{id: "quickshell.spotify", clientId: "invalid", showArtwork: "Off"}]}})
   }
-  Plugin.Service { id: spotifyService; shell: host; manifest: ({id: "quickshell.spotify"}) }
+  Plugin.Service { id: spotifyService; shell: host; manifest: ({id: "quickshell.spotify"}); soloistAutoSetup: false }
   Plugin.SpotifyConnectManager { id: receiver; pluginDir: "/nonexistent"; activating: true }
   Plugin.Panel { id: panel; service: spotifyService; width: 1280; height: 800 }
   Plugin.BarWidget { id: widget }
@@ -40,6 +40,16 @@ ShellRoot {
       if (panel.barIconGlyph() !== "") throw new Error("Panel brand mark did not fall back to default icon")
       spotifyService.applySettings({showArtwork: "Off"})
       if (spotifyService.settings.showArtwork !== "Off") throw new Error("Bar icon change broke other settings")
+      // The Soloist setup state machine parses the script's status report and
+      // derives the guided-setup states; smoke tests never let it install.
+      var setup = spotifyService.soloistSetup
+      setup.applyStatusText("bin=expired\nkey=missing\nunit=missing\ndaemon=stopped\nlogin=unknown")
+      if (setup.binState !== "expired" || !setup.needsInstall) throw new Error("Soloist setup missed an expired build")
+      if (setup.keyReady || setup.ready) throw new Error("Soloist setup considered an unkeyed receiver ready")
+      setup.applyStatusText("bin=ok\nkey=saved\nunit=enabled\ndaemon=running\nlogin=yes")
+      if (!setup.binReady || !setup.keyReady) throw new Error("Soloist setup did not accept a saved key")
+      if (!setup.ready) throw new Error("Soloist setup missed a logged-in receiver")
+      if (setup.installing) throw new Error("Soloist setup tried to install during a smoke test")
       if (!receiver.control("speaker123", "volume", "10") || !receiver.control("speaker123", "volume", "25"))
         throw new Error("Busy receiver rejected valid absolute control")
       receiver.control("speaker123", "next", "")

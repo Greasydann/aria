@@ -1,4 +1,5 @@
 ## Unreleased
+- A standard `omarchy plugin add` now yields working local playback: on first launch Aria downloads Spotify's official Soloist receiver from Spotify's CDN, writes the launcher and systemd user unit, and guides the two remaining user steps in Settings (paste the Soloist API key, then pick Aria in any Spotify app to pair). An existing Soloist setup is adopted and never overwritten, and builds that hit Soloist's 90-day expiry are replaced automatically on the next start.
 - The bar icon is now customizable in Settings (Spotify, Music note, Headphones, Disc, Waveform, Play, Star, Heart, Flame, Bolt, Moon, Sparkle). The chosen monochrome glyph is shown in the bar and beside Aria's name in the player; Spotify stays the default.
 
 ## 1.2.30 (2026-12-10)
