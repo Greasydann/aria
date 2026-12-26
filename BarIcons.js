@@ -16,7 +16,25 @@ var OPTIONS = [
   { label: "Flame", glyph: "󰈸" },       // mdi-fire
   { label: "Bolt", glyph: "󰶳" },        // mdi-bolt
   { label: "Moon", glyph: "󰽢" },        // mdi-moon-full
-  { label: "Sparkle", glyph: "󰫢" }      // mdi-star-four-points
+  { label: "Sparkle", glyph: "󰫢" },  // mdi-star-four-points
+  { label: "Piano", glyph: "󰙽" }, // mdi-piano
+  { label: "Guitar", glyph: "󰝱" }, // mdi-guitar-acoustic
+  { label: "Radio", glyph: "󰐹" }, // mdi-radio
+  { label: "Cassette", glyph: "󰧔" }, // mdi-cassette
+  { label: "Boombox", glyph: "󰗜" }, // mdi-boombox
+  { label: "Speaker", glyph: "󰓃" }, // mdi-speaker
+  { label: "Sun", glyph: "󰖙" }, // mdi-weather-sunny
+  { label: "Cloud", glyph: "󰅟" }, // mdi-cloud
+  { label: "Snowflake", glyph: "󰜗" }, // mdi-snowflake
+  { label: "Leaf", glyph: "󰌪" }, // mdi-leaf
+  { label: "Flower", glyph: "󰉊" }, // mdi-flower
+  { label: "Rocket", glyph: "󰑣" }, // mdi-rocket
+  { label: "Ghost", glyph: "󰊠" }, // mdi-ghost
+  { label: "Diamond", glyph: "󰮊" }, // mdi-diamond
+  { label: "Coffee", glyph: "󰅶" }, // mdi-coffee
+  { label: "Gamepad", glyph: "󰊗" }, // mdi-gamepad-variant
+  { label: "Crown", glyph: "󰆥" }, // mdi-crown
+  { label: "Cat", glyph: "󰄛" } // mdi-cat
 ]
 
 var DEFAULT_ICON = "Spotify"

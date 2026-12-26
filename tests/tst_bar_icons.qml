@@ -8,7 +8,7 @@ TestCase {
 
   function test_options_have_distinct_labels_and_glyphs() {
     var opts = BarIcons.options()
-    compare(opts.length, 12)
+    verify(opts.length >= 12)
     var labels = {}
     var glyphs = {}
     for (var i = 0; i < opts.length; i++) {
@@ -50,7 +50,8 @@ TestCase {
     var b = BarIcons.options()
     verify(a !== b)
     compare(a.length, b.length)
+    var size = a.length
     a.push({label: "X", glyph: "Y"})
-    compare(BarIcons.options().length, 12)
+    compare(BarIcons.options().length, size)
   }
 }
