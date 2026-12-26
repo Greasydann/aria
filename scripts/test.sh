@@ -26,7 +26,7 @@ qml_test_runner=/usr/lib/qt6/bin/qmltestrunner
 omarchy plugin validate .
 # Lint each file separately: a single qmllint invocation over the whole
 # list can abort on large multi-file inputs, which would mask real issues.
-for qml_file in Api.js OAuth.js AuthManager.qml \
+for qml_file in Api.js OAuth.js BarIcons.js AuthManager.qml \
   NativeSession.qml SpotifyApi.qml SearchController.qml FilterScanController.qml SpotifyConnectManager.qml Service.qml \
   ArtworkCache.qml BarWidget.qml PlaybackSlider.qml ArtistLinks.qml MediaByline.qml MediaRow.qml MediaCollection.qml \
   ArtistSearchSection.qml LyricsView.qml RetryImage.qml ShortcutHint.qml \

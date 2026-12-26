@@ -149,7 +149,10 @@ and similar) are written to `$XDG_STATE_HOME/aria/session.json` so they do not
 pollute Omarchy's `shell.json`. The last page is not part of that state: the
 player opens on the landing page chosen in Settings (For you, Liked Songs,
 Search, Playlists, or one playlist; Liked Songs by default), and only an
-explicit payload (an artist or album link) selects a different page. The
+explicit payload (an artist or album link) selects a different page. The bar
+icon is a plugin setting like the other bar/player toggles (default: the
+Spotify brand mark) and selects the monochrome glyph shown in the bar and
+beside Aria's name in the player. The
 record also notes whether the full player was open and which Hyprland
 workspace it occupied, with a short heartbeat, so a shell restart can reopen
 it in place while a later login stays closed. The restored window is moved with

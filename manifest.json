@@ -30,6 +30,7 @@
     "defaultSection": "left",
     "defaults": {
       "deviceName": "Aria",
+      "barIcon": "Spotify",
       "showMiniPlayer": "On",
       "showVinylRecord": "Off",
       "shortcutPlayer": "Omarchy Music app",
@@ -51,6 +52,27 @@
         "label": "This computer appears as",
         "defaultValue": "Aria",
         "description": "Shown in Devices immediately. Spotify Connect uses the new name the next time local playback starts."
+      },
+      {
+        "key": "barIcon",
+        "type": "enum",
+        "label": "Bar icon",
+        "options": [
+          "Spotify",
+          "Music note",
+          "Headphones",
+          "Disc",
+          "Waveform",
+          "Play",
+          "Star",
+          "Heart",
+          "Flame",
+          "Bolt",
+          "Moon",
+          "Sparkle"
+        ],
+        "defaultValue": "Spotify",
+        "description": "Choose the monochrome glyph shown in the bar and beside Aria's name in the player. Uses symbols from your system font."
       },
       {
         "key": "showMiniPlayer",

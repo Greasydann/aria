@@ -8,6 +8,7 @@ import qs.Commons as Theme
 import qs.Ui
 
 import "Api.js" as Api
+import "BarIcons.js" as BarIcons
 
 BarWidget {
   id: root
@@ -27,11 +28,14 @@ BarWidget {
     String(root.setting("showMiniPlayer", "On")) !== "Off"
   readonly property bool vinylRecordEnabled:
     String(root.setting("showVinylRecord", "Off")) === "On"
+  readonly property string barIcon: spotify
+    ? spotify.barIcon : BarIcons.normalizedBarIcon(root.setting("barIcon", "Spotify"))
+  readonly property string barIconGlyph: BarIcons.glyph(barIcon)
   readonly property bool iconOnly: !spotify || vertical || !spotify.hasMedia
     || barText === ""
   // The bar centers its open-panel indicator (the small mark under the
   // widget while its panel is open) on this item, so the mark tracks the
-  // Spotify glyph instead of the middle of the whole widget.
+  // bar glyph instead of the middle of the whole widget.
   readonly property alias openPanelIndicatorItem: panelIndicatorMark
   // Bar.qml measures the mark's position with mapToItem, whose binding only
   // re-runs when a value it reads changes — mapped geometry changes are
@@ -605,7 +609,7 @@ BarWidget {
       ? root.spotify.title + (root.spotify.artist ? " — " + root.spotify.artist : "")
       : (root.spotify && !root.spotify.accountConnected
         ? "Set up Spotify" : "Aria")
-    // The Spotify glyph's horizontal anchor: the exact center of the idle
+    // The bar glyph's horizontal anchor: the exact center of the idle
     // icon slot (widget width is iconSlot when idle). Held constant in
     // every state, so the icon sits dead-center in the hover pill when
     // idle and never shifts when the scrolling text appears or changes.
@@ -636,7 +640,7 @@ BarWidget {
         anchors.verticalCenter: parent.verticalCenter
         width: Style.space(16)
         height: Style.space(16)
-        text: ""
+        text: root.barIconGlyph
         color: button.foreground
         fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
         fontSize: root.iconOnly ? Math.round(Style.bar.iconFont * 0.9) : Style.font.body

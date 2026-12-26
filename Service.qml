@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 
 import "Api.js" as Api
+import "BarIcons.js" as BarIcons
 
 // Shared state for the bar widget and the lazy full panel. MPRIS supplies local
 // playback changes. External Spotify Connect playback is refreshed only while
@@ -53,6 +54,7 @@ Item {
     scrollSpeed: "1",
     maxBarTextWidth: "240",
     fixedBarWidth: "Off",
+    barIcon: "Spotify",
     soloistBin: "",
     landingPage: "liked",
     landingPlaylistId: "",
@@ -63,6 +65,7 @@ Item {
   property bool settingsReady: false
 
   readonly property string deviceName: String(settings.deviceName || "Aria").trim() || "Aria"
+  readonly property string barIcon: BarIcons.normalizedBarIcon(settings.barIcon)
   readonly property string landingPage: Api.normalizedLandingPage(settings.landingPage)
   readonly property string landingPlaylistId: String(settings.landingPlaylistId || "").trim()
   readonly property string landingPlaylistName: String(settings.landingPlaylistName || "").trim()
@@ -649,7 +652,7 @@ Item {
     var keys = ["deviceName", "showMiniPlayer",
       "showVinylRecord", "shortcutPlayer", "shortcutHints", "showLyrics", "showArtwork", "showTrackTitle", "showArtistName",
       "showPausedTrack", "scrollBarText", "scrollSpeed", "maxBarTextWidth",
-      "fixedBarWidth", "landingPage", "landingPlaylistId",
+      "fixedBarWidth", "barIcon", "landingPage", "landingPlaylistId",
       "landingPlaylistName", "soloistBin", "clientId"]
     for (var i = 0; i < keys.length; i++) {
       var key = keys[i]
@@ -674,6 +677,7 @@ Item {
     if (Number(next.maxBarTextWidth) === 0) next.scrollBarText = "Off"
     next.fixedBarWidth = String(next.fixedBarWidth || "Off") === "On" ? "On" : "Off"
     if (Number(next.maxBarTextWidth) === 0) next.fixedBarWidth = "Off"
+    next.barIcon = BarIcons.normalizedBarIcon(next.barIcon)
     next.soloistBin = String(next.soloistBin || "").trim()
     next.landingPage = Api.normalizedLandingPage(next.landingPage)
     next.landingPlaylistId = String(next.landingPlaylistId || "").trim()

@@ -234,9 +234,9 @@ itself; everything else in Aria keeps working without this login.
 - Build a queue, start track radio, use shuffle and repeat, or set a sleep timer.
 - Listen on this computer or switch to another Spotify Connect speaker or player.
 - Choose the mini-player or full player independently for the bar icon and
-  keyboard shortcut, use optional spinning vinyl artwork in the mini-player,
-  show the title, artist, or both, and softly scroll overflowing text at an
-  adjustable speed.
+  keyboard shortcut, pick a bar icon, use optional spinning vinyl artwork in
+  the mini-player, show the title, artist, or both, and softly scroll
+  overflowing text at an adjustable speed.
 
 Want the details? Read the [technical notes](docs/TECHNICAL.md).
 

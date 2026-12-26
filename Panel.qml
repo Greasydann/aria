@@ -7,6 +7,7 @@ import qs.Commons as Theme
 import qs.Ui
 
 import "Api.js" as Api
+import "BarIcons.js" as BarIcons
 
 Item {
   id: root
@@ -77,6 +78,7 @@ Item {
 
   property string draftClientId: ""
   property string draftDeviceName: "Spoty"
+  property string draftBarIcon: "Spotify"
   property string draftLandingPage: "liked"
   property string draftLandingPlaylistId: ""
   property string draftLandingPlaylistName: ""
@@ -215,6 +217,7 @@ Item {
     if (!service) return
     draftClientId = String(service.settings.clientId || "")
     draftDeviceName = service.deviceName
+    draftBarIcon = service.barIcon
     draftLandingPage = service.landingPage
     draftLandingPlaylistId = service.landingPlaylistId
     draftLandingPlaylistName = service.landingPlaylistName
@@ -237,6 +240,7 @@ Item {
     if (!service) return
     var values = {
       deviceName: String(draftDeviceName || "").trim() || "Aria",
+      barIcon: BarIcons.normalizedBarIcon(draftBarIcon),
       showMiniPlayer: draftShowMiniPlayer ? "On" : "Off",
       showArtwork: draftShowArtwork ? "On" : "Off",
       showVinylRecord: draftShowVinylRecord ? "On" : "Off",
@@ -263,6 +267,10 @@ Item {
 
   function persistDraftSettings() {
     saveSettings(false)
+  }
+
+  function barIconGlyph() {
+    return BarIcons.glyph(service ? service.barIcon : draftBarIcon)
   }
 
   function cycleShortcutPlayer() {
@@ -3575,7 +3583,7 @@ Item {
               OpticalGlyph {
                 width: root.compactWidth ? parent.width : Style.space(18)
                 height: parent.height
-                text: ""
+                text: root.barIconGlyph()
                 color: root.accent
                 fontFamily: root.fontFamily
                 fontSize: Style.font.iconLarge
@@ -6333,7 +6341,7 @@ Item {
 
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
-              text: ""
+              text: root.barIconGlyph()
               color: root.accent
               font.family: root.fontFamily
               font.pixelSize: Style.font.displayLarge
@@ -6820,6 +6828,51 @@ Item {
               Text {
                 width: parent.width
                 text: "Where the player opens when you start it. Artist, album and playlist links still open their own page."
+                color: root.muted
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                wrapMode: Text.WordWrap
+              }
+            }
+
+            Column {
+              width: parent.width
+              spacing: Style.space(6)
+
+              Text {
+                text: "BAR ICON"
+                color: root.muted
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+                font.bold: true
+              }
+
+              Flow {
+                width: parent.width
+                spacing: Style.space(4)
+
+                Repeater {
+                  model: BarIcons.options()
+
+                  delegate: Button {
+                    required property var modelData
+                    text: modelData.label
+                    iconText: modelData.glyph
+                    fontFamily: root.fontFamily
+                    foreground: root.foreground
+                    selected: root.draftBarIcon === modelData.label
+                    tooltipText: "Use the " + modelData.label.toLowerCase() + " icon in the bar and player"
+                    onClicked: {
+                      root.draftBarIcon = modelData.label
+                      root.persistDraftSettings()
+                    }
+                  }
+                }
+              }
+
+              Text {
+                width: parent.width
+                text: "The monochrome glyph shown in the bar and beside Aria's name in the player."
                 color: root.muted
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.bodySmall
