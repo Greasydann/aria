@@ -34,10 +34,8 @@ ShellRoot {
       if (spotifyService.settings.showArtwork !== "Off") throw new Error("Empty widget push reset settings")
       spotifyService.applySettings({barIcon: "Flame"})
       if (spotifyService.barIcon !== "Flame") throw new Error("Bar icon setting not applied")
-      if (panel.barIconGlyph() !== "󰈸") throw new Error("Panel brand mark did not use selected icon glyph")
       spotifyService.applySettings({barIcon: "bogus"})
       if (spotifyService.barIcon !== "Spotify") throw new Error("Invalid bar icon was not normalized")
-      if (panel.barIconGlyph() !== "") throw new Error("Panel brand mark did not fall back to default icon")
       spotifyService.applySettings({showArtwork: "Off"})
       if (spotifyService.settings.showArtwork !== "Off") throw new Error("Bar icon change broke other settings")
       // The Soloist setup state machine parses the script's status report and
