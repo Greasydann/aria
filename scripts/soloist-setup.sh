@@ -138,9 +138,25 @@ else
   done
 fi
 
+digest_state() {
+  # none = nothing accepted yet; recorded = the current build matches the
+  # accepted digest; changed = the current build differs from it.
+  if [[ ! -x $bin_path || ! -f ${XDG_STATE_HOME:-"$HOME/.local/state"}/aria/soloist-digest ]]; then
+    echo none
+    return
+  fi
+  if sha256sum "$bin_path" | awk '{print $1}' \
+      | grep -q "^$(cat "${XDG_STATE_HOME:-"$HOME/.local/state"}/aria/soloist-digest")\$"; then
+    echo recorded
+  else
+    echo changed
+  fi
+}
+
 print_status() {
   printf 'bin=%s\n' "$bin_state"
   printf 'key=%s\n' "$key_state"
+  printf 'digest=%s\n' "$(digest_state)"
   if [[ -f $unit_file ]] && systemctl --user is-enabled --quiet soloist.service 2>/dev/null; then
     echo "unit=enabled"
   else
@@ -217,6 +233,19 @@ do_install() {
       echo "soloist-setup.sh: the installed Soloist build does not run" >&2
       exit 13
     fi
+    # Spotify publishes no checksums for official Soloist builds, so the
+    # first accepted build cannot be pinned. Record its digest and flag any
+    # later download that differs from the accepted one (expiry refreshes
+    # legitimately change the build; a silent substitution should not).
+    state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/aria
+    mkdir -p "$state_dir"
+    digest_file=$state_dir/soloist-digest
+    new_digest=$(sha256sum "$bin_path" | awk '{print $1}')
+    if [[ -f $digest_file ]] && ! grep -q "^$new_digest\$" "$digest_file"; then
+      echo "soloist-setup.sh: the downloaded Soloist build differs from the previously accepted build" >&2
+    fi
+    printf '%s\n' "$new_digest" > "$digest_file"
+    chmod 600 "$digest_file"
     echo "soloist-setup.sh: installed $("$bin_path" --version 2>/dev/null | head -n 1)" >&2
   fi
   if [[ ! -e $launch_sh ]]; then

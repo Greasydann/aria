@@ -24,9 +24,6 @@ Item {
   property bool installing: false
   property bool savingKey: false
   property bool pairing: false
-  // Smoke tests and guests run with this off so a host without Soloist never
-  // triggers a real CDN download from a test run.
-  property bool autoInstall: true
   property string lastError: ""
   // Soloist's stored credential exists but a stopped daemon cannot prove it,
   // so the player remembers the successful save until the status agrees.
@@ -60,10 +57,6 @@ Item {
     }
     root.checked = true
     if (root.binState === "ok") root.keyJustSaved = root.keyJustSaved && !root.keySaved
-    if (root.pendingAutoInstall) {
-      root.pendingAutoInstall = false
-      if (root.autoInstall && !root.binReady) root.install()
-    }
     root.changed()
   }
 
@@ -74,9 +67,9 @@ Item {
   }
 
   function ensureReady() {
-    // Startup path: report the state once, then install what is missing or
-    // expired without asking. The key and pairing steps stay user-guided.
-    pendingAutoInstall = true
+    // Startup path: report the state once. Installing the receiver is a
+    // deliberate user action from the Settings page, never a background
+    // download, so nothing fetches or runs code without the user asking.
     refresh()
   }
 
@@ -112,11 +105,6 @@ Item {
   }
 
   property var saveKeyCallback: null
-  // Set by ensureReady(): the first status report may trigger one automatic
-  // install of a missing or expired build. Later refreshes never re-download
-  // on their own; a failed download is retried from Settings.
-  property bool pendingAutoInstall: false
-
   function parseAndReport(text) {
     applyStatusText(text)
   }

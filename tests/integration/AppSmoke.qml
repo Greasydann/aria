@@ -7,7 +7,7 @@ ShellRoot {
     id: host
     property var barConfig: ({layout: {centerEnd: [{id: "quickshell.spotify", clientId: "invalid", showArtwork: "Off"}]}})
   }
-  Plugin.Service { id: spotifyService; shell: host; manifest: ({id: "quickshell.spotify"}); soloistAutoSetup: false }
+  Plugin.Service { id: spotifyService; shell: host; manifest: ({id: "quickshell.spotify"}) }
   Plugin.SpotifyConnectManager { id: receiver; pluginDir: "/nonexistent"; activating: true }
   Plugin.Panel { id: panel; service: spotifyService; width: 1280; height: 800 }
   Plugin.BarWidget { id: widget }

@@ -144,10 +144,14 @@ Connect player. Your music plays through Spotify's own Connect service to a
 receiver named **Aria**—the same way a Sonos or a phone would appear—with
 Aria controlling it.
 
-Aria sets Soloist up for you. On first launch it downloads the official build
-from Spotify's CDN, writes the launcher and the systemd user unit, and enables
-them; it never overwrites a Soloist setup that already exists. What is left
-takes one minute in **Settings → Local playback**:
+Aria sets Soloist up for you. On first launch it reports what is missing, and
+**Settings → Local playback** walks you through the rest: installing the
+official build from Spotify's CDN (only when you click **Install the Soloist
+receiver** — Aria never downloads or runs code in the background), and it never
+overwrites a Soloist setup that already exists. Each accepted build's digest
+is recorded, and a later download that differs from the accepted build is
+flagged in the status. What is left takes one minute in **Settings → Local
+playback**:
 
 1. Generate your API key on Spotify's developer dashboard
    ([Soloist key page](https://developer.spotify.com/dashboard/soloist),

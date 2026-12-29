@@ -70,8 +70,6 @@ Item {
   readonly property string landingPlaylistId: String(settings.landingPlaylistId || "").trim()
   readonly property string landingPlaylistName: String(settings.landingPlaylistName || "").trim()
   readonly property string soloistDeviceName: "Aria"
-  // Smoke tests turn this off so a test run never downloads the receiver.
-  property bool soloistAutoSetup: true
   readonly property alias soloistSetup: soloistSetupInstance
   readonly property string soloistBin: Api.resolveSoloistBin(homeDirectory, settings.soloistBin)
   readonly property var soloistDeviceNames: ["Aria", "Spoty", "Spotty", "SoloistPC", "OmaSpotify (this PC)"]
@@ -4972,7 +4970,6 @@ Item {
     id: soloistSetupInstance
     pluginDir: root.pluginDir
     soloistBin: root.soloistBin
-    autoInstall: root.soloistAutoSetup
   }
 
   Process {

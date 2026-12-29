@@ -20,6 +20,7 @@ run_setup() {
     HOME="$home_dir" \
     XDG_CONFIG_HOME="$home_dir/.config" \
     XDG_DATA_HOME="$home_dir/.local/share" \
+    XDG_STATE_HOME="$home_dir/.local/state" \
     PATH="$shim_dir:$home_dir/.local/bin:$PATH" \
     bash "$setup_script" "$@")
 }
@@ -181,6 +182,26 @@ assert_eq "$(status_field bin)" "expired"
 write_stub_soloist 0
 run_setup install >/dev/null
 assert_eq "$("$home_dir/.local/bin/soloist" --version >/dev/null 2>&1; echo $?)" "0"
+assert_eq "$(status_field bin)" "ok"
+
+# 8. The digest of each accepted build is recorded, and a build that differs
+#    from the accepted one is reported in the status and on reinstall.
+digest_file=$home_dir/.local/state/aria/soloist-digest
+[[ -f $digest_file ]]
+assert_eq "$(cat "$digest_file")" "$(sha256sum "$home_dir/.local/bin/soloist" | awk '{print $1}')"
+assert_eq "$(status_field digest)" "recorded"
+printf '#!/bin/sh\nexit 0\n' > "$home_dir/.local/bin/soloist"
+chmod 755 "$home_dir/.local/bin/soloist"
+assert_eq "$(status_field digest)" "changed"
+# A later download that differs from the accepted digest is flagged on stderr
+# and still installs (the record tracks the newly accepted build).
+write_stub_soloist 10
+cp "$fixture_dir/payload/soloist" "$home_dir/.local/bin/soloist"
+printf '#!/bin/sh\necho "soloist 8.8.8 build 2 (20260101) (stub2) (linux/x86_64)"\n' > "$fixture_dir/payload/soloist"
+chmod 755 "$fixture_dir/payload/soloist"
+run_setup install 2> "$test_root/reinstall.err" >/dev/null
+grep -q "differs from the previously accepted build" "$test_root/reinstall.err"
+assert_eq "$(status_field digest)" "recorded"
 assert_eq "$(status_field bin)" "ok"
 
 echo "Soloist setup script tests passed."

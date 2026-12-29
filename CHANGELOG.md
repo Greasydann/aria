@@ -1,3 +1,6 @@
+## Unreleased
+- The Soloist receiver is installed only when the user asks for it in Settings, never as a background download; each accepted build's digest is recorded and later downloads that differ from it are flagged (addressing the marketplace security review).
+
 ## 1.2.31 (2026-12-26)
 - The bar icon is now customizable in Settings, with 30 monochrome glyphs to choose from (Spotify, music notes, headphones, instruments, weather, nature, animals and more). The chosen glyph is shown in the bar and beside Aria's name in the player; Spotify stays the default.
 - Bar icons now render exactly like the shell's own bar widgets: the ink is normalized to the same slot size and drawn through the same distance-field path, so Aria's icon is pixel-for-pixel as large and crisp as the native ones.

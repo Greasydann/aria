@@ -277,9 +277,12 @@ Item {
     var setup = service ? service.soloistSetup : null
     if (!setup || !setup.checked) return "Checking the local receiver…"
     if (setup.installing) return "Downloading the Soloist receiver…"
-    if (setup.binState === "expired") return "Updating the Soloist receiver…"
+    if (setup.binState === "expired") {
+      if (setup.installing) return "Updating the Soloist receiver…"
+      return "The Soloist receiver build expired. Install the current build from the button below."
+    }
     if (setup.binState === "missing")
-      return "The Soloist receiver is missing. Retry setup to install it."
+      return "The Soloist receiver is missing. Install it from the button below."
     if (setup.savingKey) return "Saving your API key…"
     if (setup.ready) return "Local playback is ready"
     if (setup.pairing)
@@ -6759,8 +6762,20 @@ Item {
             Flow {
               width: parent.width
               spacing: Style.space(4)
-              visible: root.service && root.service.soloistSetup.binReady
+              visible: root.service && root.service.soloistSetup.checked
                 && !root.service.soloistSetup.ready
+
+              Button {
+                text: root.service && root.service.soloistSetup.installing
+                  ? "Downloading the receiver…" : "Install the Soloist receiver"
+                iconText: "󰐱"
+                foreground: root.foreground
+                visible: root.service && root.service.soloistSetup.checked
+                  && !root.service.soloistSetup.binReady
+                enabled: root.service && !root.service.soloistSetup.installing
+                tooltipText: "Download Spotify's official receiver build from their CDN"
+                onClicked: root.service.soloistSetup.install()
+              }
 
               Button {
                 text: "Retry setup"

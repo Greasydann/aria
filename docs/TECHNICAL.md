@@ -166,12 +166,19 @@ after a long retry backoff; the local copies are ready immediately and survive
 shell restarts. Remote URLs remain the fallback until a cached file is ready,
 and no covers are fetched at all when artwork is switched off.
 
-Local playback runs through Spotify's official Soloist receiver. On the first
-launch, and again whenever the installed build is missing or past Soloist's
-90-day build expiry, `scripts/soloist-setup.sh` downloads the official build
-from Spotify's CDN, writes `~/.config/soloist/launch.sh` and a systemd user
-unit when they do not already exist, and enables the unit; an existing Soloist
-installation is adopted and never overwritten. The API key travels only
+Local playback runs through Spotify's official Soloist receiver. Installing
+it is a deliberate user action: Settings offers **Install the Soloist
+receiver**, and only that click runs `scripts/soloist-setup.sh`, which then
+downloads the official build from Spotify's CDN (also when an installed build
+is missing or past Soloist's 90-day build expiry — the interface asks for the
+click, nothing fetches in the background), writes `~/.config/soloist/launch.sh`
+and a systemd user unit when they do not already exist, and enables the unit;
+an existing Soloist installation is adopted and never overwritten. Spotify
+publishes no checksums or signatures for official Soloist builds, so the first
+accepted download cannot be pinned; each accepted build's sha256 digest is
+recorded at `~/.local/state/aria/soloist-digest` (mode 0600), and a later
+download that differs from the accepted digest is flagged in the status
+output and the Settings status line. The API key travels only
 through stdin into Soloist's own `setup-api-key` storage — it never appears in
 a command line, a setting or a log — and pairing follows the official flow:
 the user picks Aria in any Spotify app's device list while the receiver runs.
