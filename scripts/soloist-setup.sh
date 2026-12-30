@@ -225,27 +225,28 @@ do_install() {
       echo "soloist-setup.sh: the downloaded archive has no soloist executable" >&2
       exit 12
     fi
+    # Spotify publishes no checksums for official Soloist builds, so the
+    # first accepted download cannot be pinned. Every later download must
+    # match the previously accepted build's digest BEFORE it is installed or
+    # executed; a mismatch stops the install.
+    downloaded_digest=$(sha256sum "$downloaded" | awk '{print $1}')
+    state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/aria
+    digest_file=$state_dir/soloist-digest
+    if [[ -f $digest_file ]] && ! grep -q "^$downloaded_digest\$" "$digest_file"; then
+      echo "soloist-setup.sh: the downloaded Soloist build does not match the previously accepted build; refusing to install it" >&2
+      exit 14
+    fi
     # Atomic replace in the target directory so a partially written binary is
     # never started.
     install -m 755 "$downloaded" "$bin_dir/.soloist.new"
     mv -f "$bin_dir/.soloist.new" "$bin_path"
+    mkdir -p "$state_dir"
+    printf '%s\n' "$downloaded_digest" > "$digest_file"
+    chmod 600 "$digest_file"
     if ! "$bin_path" --version >/dev/null 2>&1; then
       echo "soloist-setup.sh: the installed Soloist build does not run" >&2
       exit 13
     fi
-    # Spotify publishes no checksums for official Soloist builds, so the
-    # first accepted build cannot be pinned. Record its digest and flag any
-    # later download that differs from the accepted one (expiry refreshes
-    # legitimately change the build; a silent substitution should not).
-    state_dir=${XDG_STATE_HOME:-"$HOME/.local/state"}/aria
-    mkdir -p "$state_dir"
-    digest_file=$state_dir/soloist-digest
-    new_digest=$(sha256sum "$bin_path" | awk '{print $1}')
-    if [[ -f $digest_file ]] && ! grep -q "^$new_digest\$" "$digest_file"; then
-      echo "soloist-setup.sh: the downloaded Soloist build differs from the previously accepted build" >&2
-    fi
-    printf '%s\n' "$new_digest" > "$digest_file"
-    chmod 600 "$digest_file"
     echo "soloist-setup.sh: installed $("$bin_path" --version 2>/dev/null | head -n 1)" >&2
   fi
   if [[ ! -e $launch_sh ]]; then

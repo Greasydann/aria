@@ -184,8 +184,8 @@ run_setup install >/dev/null
 assert_eq "$("$home_dir/.local/bin/soloist" --version >/dev/null 2>&1; echo $?)" "0"
 assert_eq "$(status_field bin)" "ok"
 
-# 8. The digest of each accepted build is recorded, and a build that differs
-#    from the accepted one is reported in the status and on reinstall.
+# 8. The digest of each accepted build is recorded, and a download that
+#    differs from the accepted one is refused before it is installed or run.
 digest_file=$home_dir/.local/state/aria/soloist-digest
 [[ -f $digest_file ]]
 assert_eq "$(cat "$digest_file")" "$(sha256sum "$home_dir/.local/bin/soloist" | awk '{print $1}')"
@@ -193,15 +193,23 @@ assert_eq "$(status_field digest)" "recorded"
 printf '#!/bin/sh\nexit 0\n' > "$home_dir/.local/bin/soloist"
 chmod 755 "$home_dir/.local/bin/soloist"
 assert_eq "$(status_field digest)" "changed"
-# A later download that differs from the accepted digest is flagged on stderr
-# and still installs (the record tracks the newly accepted build).
+# An expired bin forces the download path; a build that differs from the
+# accepted digest must be refused before it is installed or executed.
 write_stub_soloist 10
 cp "$fixture_dir/payload/soloist" "$home_dir/.local/bin/soloist"
 printf '#!/bin/sh\necho "soloist 8.8.8 build 2 (20260101) (stub2) (linux/x86_64)"\n' > "$fixture_dir/payload/soloist"
 chmod 755 "$fixture_dir/payload/soloist"
-run_setup install 2> "$test_root/reinstall.err" >/dev/null
-grep -q "differs from the previously accepted build" "$test_root/reinstall.err"
-assert_eq "$(status_field digest)" "recorded"
+if run_setup install > "$test_root/refuse.out" 2>&1; then
+  echo "test-soloist-setup.sh: a mismatching download was installed" >&2
+  exit 1
+fi
+grep -q "does not match the previously accepted build" "$test_root/refuse.out"
+assert_eq "$(status_field bin)" "expired"
+assert_eq "$(status_field digest)" "changed"
+# The accepted build still installs and refreshes the digest.
+write_stub_soloist 0
+run_setup install >/dev/null
 assert_eq "$(status_field bin)" "ok"
+assert_eq "$(status_field digest)" "recorded"
 
 echo "Soloist setup script tests passed."
